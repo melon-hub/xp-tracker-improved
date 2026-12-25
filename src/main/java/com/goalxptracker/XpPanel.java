@@ -26,24 +26,26 @@
 package com.goalxptracker;
 
 import java.awt.BorderLayout;
+import java.awt.Cursor;
 import java.awt.GridLayout;
+import java.awt.event.ContainerEvent;
+import java.awt.event.ContainerListener;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Set;
+import java.util.stream.Stream;
 import javax.swing.BoxLayout;
 import javax.swing.ImageIcon;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
-import javax.swing.event.PopupMenuEvent;
-import javax.swing.event.PopupMenuListener;
-import net.runelite.api.Actor;
 import net.runelite.api.Client;
 import net.runelite.api.Skill;
-import net.runelite.api.WorldType;
 import net.runelite.client.game.SkillIconManager;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
@@ -51,8 +53,6 @@ import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.ui.components.DragAndDropReorderPane;
 import net.runelite.client.ui.components.PluginErrorPanel;
 import net.runelite.client.util.ImageUtil;
-import net.runelite.client.util.LinkBrowser;
-import okhttp3.HttpUrl;
 
 class XpPanel extends PluginPanel
 {
@@ -62,6 +62,10 @@ class XpPanel extends PluginPanel
 	private final JLabel overallExpHour = new JLabel(XpInfoBox.htmlLabel("Per hour: ", 0));
 
 	private final JPanel overallPanel = new JPanel();
+	private final JPanel layoutPanel = new JPanel();
+	private final DragAndDropReorderPane infoBoxPanel = new DragAndDropReorderPane();
+	private final JLabel shrinkAll = new JLabel();
+	private final OriginalTrackerNotice notice = new OriginalTrackerNotice();
 
 	/* This displays the "No exp gained" text */
 	private final PluginErrorPanel errorPanel = new PluginErrorPanel();
@@ -74,7 +78,6 @@ class XpPanel extends PluginPanel
 		setBackground(ColorScheme.DARK_GRAY_COLOR);
 		setLayout(new BorderLayout());
 
-		final JPanel layoutPanel = new JPanel();
 		BoxLayout boxLayout = new BoxLayout(layoutPanel, BoxLayout.Y_AXIS);
 		layoutPanel.setLayout(boxLayout);
 		add(layoutPanel, BorderLayout.NORTH);
@@ -83,11 +86,6 @@ class XpPanel extends PluginPanel
 		overallPanel.setBackground(ColorScheme.DARKER_GRAY_COLOR);
 		overallPanel.setLayout(new BorderLayout());
 		overallPanel.setVisible(false); // this will only become visible when the player gets exp
-
-		// Create open xp tracker menu
-		final JMenuItem openXpTracker = new JMenuItem("Open Wise Old Man");
-		openXpTracker.addActionListener(e -> LinkBrowser.browse(XpPanel.buildXpTrackerUrl(
-			client.getWorldType(), client.getLocalPlayer(), null)));
 
 		// Create reset all menu
 		final JMenuItem reset = new JMenuItem("Reset All");
@@ -109,29 +107,10 @@ class XpPanel extends PluginPanel
 		// Create popup menu
 		final JPopupMenu popupMenu = new JPopupMenu();
 		popupMenu.setBorder(new EmptyBorder(5, 5, 5, 5));
-		popupMenu.add(openXpTracker);
 		popupMenu.add(reset);
 		popupMenu.add(resetPerHour);
 		popupMenu.add(pauseAll);
 		popupMenu.add(unpauseAll);
-		popupMenu.addPopupMenuListener(new PopupMenuListener()
-		{
-			@Override
-			public void popupMenuWillBecomeVisible(PopupMenuEvent popupMenuEvent)
-			{
-				openXpTracker.setVisible(xpTrackerConfig.wiseOldManOpenOption());
-			}
-
-			@Override
-			public void popupMenuWillBecomeInvisible(PopupMenuEvent popupMenuEvent)
-			{
-			}
-
-			@Override
-			public void popupMenuCanceled(PopupMenuEvent popupMenuEvent)
-			{
-			}
-		});
 		overallPanel.setComponentPopupMenu(popupMenu);
 
 		final JLabel overallIcon = new JLabel(new ImageIcon(ImageUtil.loadImageResource(getClass(), "/skill_icons/overall.png")));
@@ -150,7 +129,39 @@ class XpPanel extends PluginPanel
 		overallPanel.add(overallIcon, BorderLayout.WEST);
 		overallPanel.add(overallInfo, BorderLayout.CENTER);
 
-		final DragAndDropReorderPane infoBoxPanel = new DragAndDropReorderPane();
+		shrinkAll.setName("shrinkAll");
+		shrinkAll.setVerticalAlignment(SwingConstants.TOP);
+		shrinkAll.setCursor(new Cursor(Cursor.HAND_CURSOR));
+		shrinkAll.setInheritsPopupMenu(true);
+		shrinkAll.addMouseListener(new MouseAdapter()
+		{
+			@Override
+			public void mousePressed(MouseEvent e)
+			{
+				if (e.getButton() == MouseEvent.BUTTON1)
+				{
+					final boolean shrink = isAnyOpen();
+					shownInfoBoxes().forEach(box -> box.changeCompactView(shrink));
+				}
+			}
+		});
+		overallPanel.add(shrinkAll, BorderLayout.EAST);
+		updateShrinkAll();
+		infoBoxPanel.addContainerListener(new ContainerListener()
+		{
+			@Override
+			public void componentAdded(ContainerEvent e)
+			{
+				updateShrinkAll();
+			}
+
+			@Override
+			public void componentRemoved(ContainerEvent e)
+			{
+				updateShrinkAll();
+			}
+		});
+
 		infoBoxPanel.addDragListener(component ->
 		{
 			XpInfoBox c = (XpInfoBox) component;
@@ -162,30 +173,53 @@ class XpPanel extends PluginPanel
 
 		for (Skill skill : Skill.values())
 		{
-			infoBoxes.put(skill, new XpInfoBox(xpTrackerPlugin, xpTrackerConfig, client, infoBoxPanel, skill, iconManager));
+			final XpInfoBox infoBox = new XpInfoBox(xpTrackerPlugin, xpTrackerConfig, client, infoBoxPanel, skill, iconManager);
+			infoBox.addPropertyChangeListener(XpInfoBox.COMPACT, e -> updateShrinkAll());
+			infoBoxes.put(skill, infoBox);
 		}
 
-		errorPanel.setContent("Exp trackers", "You have not gained experience yet.");
+		errorPanel.setContent("Exp trackers", "Gain XP to start tracking.<br>Right-click a skill in the skills tab to set a target.");
 		add(errorPanel);
 	}
 
-	static String buildXpTrackerUrl(final Set<WorldType> worldTypes, final Actor player, final Skill skill)
+	private Stream<XpInfoBox> shownInfoBoxes()
 	{
-		if (player == null)
-		{
-			return "";
-		}
+		return infoBoxes.values().stream().filter(box -> box.getParent() == infoBoxPanel);
+	}
 
-		return new HttpUrl.Builder()
-			.scheme("https")
-			.host(worldTypes.contains(WorldType.SEASONAL) ? "league.wiseoldman.net" : "wiseoldman.net")
-			.addPathSegment("players")
-			.addPathSegment(player.getName())
-			.addPathSegment("gained")
-			.addQueryParameter("metric", skill == null ? "overall" : skill.getName().toLowerCase())
-			.addQueryParameter("period", "week")
-			.build()
-			.toString();
+	private boolean isAnyOpen()
+	{
+		return shownInfoBoxes().anyMatch(box -> !box.isCompact());
+	}
+
+	private void updateShrinkAll()
+	{
+		final boolean shrink = isAnyOpen() || shownInfoBoxes().count() == 0;
+		shrinkAll.setIcon(new Chevrons(2, shrink));
+		shrinkAll.setToolTipText(shrink ? "Shrink all skills" : "Open all skills");
+	}
+
+	void updateBarColors()
+	{
+		infoBoxes.values().forEach(XpInfoBox::updateBarColor);
+	}
+
+	void showNotice(boolean show)
+	{
+		if (show == (notice.getParent() != null))
+		{
+			return;
+		}
+		if (show)
+		{
+			layoutPanel.add(notice, 0);
+		}
+		else
+		{
+			layoutPanel.remove(notice);
+		}
+		layoutPanel.revalidate();
+		layoutPanel.repaint();
 	}
 
 	void resetAllInfoBoxes()
@@ -203,6 +237,25 @@ class XpPanel extends PluginPanel
 	{
 		final XpInfoBox xpInfoBox = infoBoxes.get(skill);
 		xpInfoBox.update(updated, paused, xpSnapshotSingle);
+	}
+
+	void moveToTop(Skill skill)
+	{
+		final XpInfoBox xpInfoBox = infoBoxes.get(skill);
+		SwingUtilities.invokeLater(() ->
+		{
+			if (xpInfoBox.getParent() == infoBoxPanel)
+			{
+				infoBoxPanel.setComponentZOrder(xpInfoBox, 0);
+				infoBoxPanel.revalidate();
+				infoBoxPanel.repaint();
+			}
+		});
+	}
+
+	void updateGoal(Skill skill, XpSnapshotSingle xpSnapshotSingle)
+	{
+		infoBoxes.get(skill).updateGoal(xpSnapshotSingle);
 	}
 
 	void updateTotal(XpSnapshotSingle xpSnapshotTotal)

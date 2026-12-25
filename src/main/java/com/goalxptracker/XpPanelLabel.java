@@ -33,19 +33,34 @@ import net.runelite.client.util.QuantityFormatter;
 @AllArgsConstructor
 public enum XpPanelLabel
 {
-	TIME_TO_LEVEL("TTL", XpSnapshotSingle::getTimeTillGoalShort),
+	TIME_TO_LEVEL("TTL", "Time left (TTL)", XpSnapshotSingle::getTimeTillGoalShort),
 
-	XP_GAINED("XP Gained", snap -> format(snap.getXpGainedInSession())),
-	XP_HOUR("XP/hr", snap -> format(snap.getXpPerHour())),
-	XP_LEFT("XP Left", snap -> format(snap.getXpRemainingToGoal())),
+	XP_GAINED("XP Gained", "XP gained", snap -> format(snap.getXpGainedInSession())),
+	XP_HOUR("XP/hr", "XP per hour", snap -> format(snap.getXpPerHour())),
+	XP_LEFT("XP Left", "XP left", snap -> format(snap.getXpRemainingToGoal())),
 
-	ACTIONS_LEFT("Actions", snap -> format(snap.getActionsRemainingToGoal())),
-	ACTIONS_HOUR("Actions/hr", snap -> format(snap.getActionsPerHour())),
-	ACTIONS_DONE("Actions Done", snap -> format(snap.getActionsInSession())),
+	ACTIONS_LEFT("Actions", "Actions left", snap -> format(snap.getActionsRemainingToGoal())),
+	ACTIONS_HOUR("Actions/hr", "Actions per hour", snap -> format(snap.getActionsPerHour())),
+	ACTIONS_DONE("Actions Done", "Actions done", snap -> format(snap.getActionsInSession())),
+
+	NOTHING("", "Nothing", snap -> ""),
 	;
 
 	private final String key;
+	/** The name in the settings and the canvas hover. */
+	private final String name;
 	private final Function<XpSnapshotSingle, String> valueFunc;
+
+	boolean isActions()
+	{
+		return this == ACTIONS_LEFT || this == ACTIONS_HOUR || this == ACTIONS_DONE;
+	}
+
+	@Override
+	public String toString()
+	{
+		return name;
+	}
 
 	private static String format(int val)
 	{

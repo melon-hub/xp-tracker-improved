@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018, Adam <Adam@sigterm.info>
+ * Copyright (c) 2026, melon-hub
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -24,56 +24,47 @@
  */
 package com.goalxptracker;
 
-import java.io.IOException;
-import javax.inject.Inject;
-import javax.inject.Named;
-import lombok.extern.slf4j.Slf4j;
-import okhttp3.Call;
-import okhttp3.Callback;
-import okhttp3.HttpUrl;
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.Response;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Graphics;
+import javax.swing.Icon;
+import lombok.RequiredArgsConstructor;
 
-@Slf4j
-public class XpClient
+/**
+ * The shrink and open arrows. Up shrinks and down opens. One arrow head is for a single skill and two are for all of them.
+ */
+@RequiredArgsConstructor
+class Chevrons implements Icon
 {
-	private final OkHttpClient client;
-	private final HttpUrl apiBase;
+	private static final int WIDTH = 9;
+	private static final int GAP = 5;
 
-	@Inject
-	private XpClient(OkHttpClient client, @Named("runelite.api.base") HttpUrl apiBase)
+	private final int count;
+	private final boolean up;
+
+	@Override
+	public int getIconWidth()
 	{
-		this.client = client;
-		this.apiBase = apiBase;
+		return WIDTH;
 	}
 
-	public void update(String username)
+	@Override
+	public int getIconHeight()
 	{
-		HttpUrl url = apiBase.newBuilder()
-			.addPathSegment("xp")
-			.addPathSegment("update")
-			.addQueryParameter("username", username)
-			.build();
+		return 6 + (count - 1) * GAP;
+	}
 
-		Request request = new Request.Builder()
-			.url(url)
-			.build();
-
-		client.newCall(request).enqueue(new Callback()
+	@Override
+	public void paintIcon(Component c, Graphics g, int x, int y)
+	{
+		g.setColor(Color.WHITE);
+		for (int i = 0; i < count; i++)
 		{
-			@Override
-			public void onFailure(Call call, IOException e)
+			for (int column = 0; column < WIDTH; column++)
 			{
-				log.warn("Error submitting xp track", e);
+				final int fromMiddle = Math.abs(WIDTH / 2 - column);
+				g.fillRect(x + column, y + i * GAP + (up ? fromMiddle : WIDTH / 2 - fromMiddle), 1, 2);
 			}
-
-			@Override
-			public void onResponse(Call call, Response response)
-			{
-				response.close();
-				log.debug("Submitted xp track for {}", username);
-			}
-		});
+		}
 	}
 }

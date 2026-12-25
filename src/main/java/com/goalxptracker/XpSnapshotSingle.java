@@ -31,6 +31,10 @@ import lombok.Value;
 @Value
 class XpSnapshotSingle
 {
+	/** The canvas works out the time left from these two. Our fields go at the top, so they don't clash with fields RuneLite adds at the end. */
+	private int xpGainedSinceReset;
+	private long secondsSinceReset;
+
 	private int startLevel;
 	private int endLevel;
 	private int startGoalXp;

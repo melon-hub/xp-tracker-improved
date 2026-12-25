@@ -1,0 +1,38 @@
+name: Report a bug
+description: Something looks wrong or doesn't work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you saw, and what you expected.
+      placeholder: I set a target of 75 Fishing, then...
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      multiple: true
+      options:
+        - "On the game screen: One box"
+        - "On the game screen: Slim bars"
+        - "On the game screen: Classic"
+        - Side panel
+        - Settings
+        - Skills tab
+        - Somewhere else
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: RuneLite version
+      description: At the top of RuneLite's info panel, the "i" in the sidebar.
+      placeholder: 1.13.10
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: "Drag a picture in here. Hide your name and chat first: anyone can see this page."

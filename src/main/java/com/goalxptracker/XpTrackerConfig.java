@@ -29,91 +29,126 @@ import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
+import net.runelite.client.config.Notification;
 import net.runelite.client.config.Units;
 
-@ConfigGroup("xpTracker")
+@ConfigGroup(GoalXpTrackerPlugin.CONFIG_GROUP)
 public interface XpTrackerConfig extends Config
 {
+	String ACTIONS_HINT = "Actions stay blank for Attack, Strength, Defence, Ranged and Hitpoints.";
+	String CANVAS_ACTIONS_HINT = "In One box and Slim bars, actions stay blank for Attack, Strength, Defence, Ranged and Hitpoints.";
+
 	@ConfigSection(
-		name = "Overlay",
-		description = "Canvas overlay options.",
-		position = 99
+		name = "Canvas",
+		description = "What shows on the game screen.",
+		position = 0
 	)
-	String overlaySection = "overlay";
+	String gameScreenSection = "gameScreen";
+
+	@ConfigSection(
+		name = "Side panel",
+		description = "What each skill shows in the side panel.",
+		position = 1
+	)
+	String sidePanelSection = "sidePanel";
+
+	@ConfigSection(
+		name = "Progress bars",
+		description = "To give one skill its own colour, hover over it in the side panel and click the cog.",
+		position = 2,
+		closedByDefault = true
+	)
+	String barSection = "bars";
+
+	@ConfigSection(
+		name = "Pausing and saving",
+		description = "When a skill's time stops, and what's kept when you close RuneLite.",
+		position = 3,
+		closedByDefault = true
+	)
+	String pausingSection = "pausing";
 
 	@ConfigItem(
-		keyName = "saveState",
-		name = "Save between sessions",
-		description = "Saves xp trackers between sessions."
+		position = -1,
+		keyName = "openVisualSettings",
+		name = "<html>Open visual settings<br><font color=#a5a5a5>Click the box for a live preview</font>",
+		description = "Opens the Settings tab in the side panel, whether the box is ticked or not."
 	)
-	default boolean saveState()
+	default boolean openVisualSettings()
 	{
-		return true;
+		return false;
 	}
 
 	@ConfigItem(
 		position = 0,
-		keyName = "hideMaxed",
-		name = "Hide maxed skills",
-		description = "XP tracker will no longer track level 99 skills."
+		keyName = "canvasBox",
+		name = "Box style",
+		description = "One box puts all your skills together, with a full bar for each one that has a target or in-game goal. If none has one, one skill still gets a full bar."
+			+ "<br>Slim bars gives each skill its own thin bar."
+			+ "<br>Classic looks like RuneLite's original, with a box for each skill you add or set a target for.",
+		section = gameScreenSection
 	)
-	default boolean hideMaxed()
+	default CanvasBox canvasBox()
 	{
-		return false;
+		return CanvasBox.ONE_BOX;
 	}
 
 	@ConfigItem(
 		position = 1,
-		keyName = "logoutPausing",
-		name = "Pause on logout",
-		description = "Configures whether skills should pause on logout."
+		keyName = "skillsToShow",
+		name = "Skills to show",
+		description = "The most skills One box and Slim bars show at once. 0 shows them all."
+			+ "<br>The ones you're training go first, starting with those that have a target or in-game goal.",
+		section = gameScreenSection
 	)
-	default boolean pauseOnLogout()
+	default int skillsToShow()
+	{
+		return 0;
+	}
+
+	@ConfigItem(
+		position = 2,
+		keyName = "currentLevelOnIcon",
+		name = "Show current level",
+		description = "Shows your current level in yellow. One box and Classic only show it if the bar covers more than one level.",
+		section = gameScreenSection
+	)
+	default boolean showCurrentLevel()
 	{
 		return true;
 	}
 
 	@ConfigItem(
-		position = 2,
-		keyName = "intermediateLevelMarkers",
-		name = "Show intermediate level markers",
-		description = "Marks intermediate levels on the progress bar."
-	)
-	default boolean showIntermediateLevels()
-	{
-		return false;
-	}
-
-	@ConfigItem(
 		position = 3,
-		keyName = "pauseSkillAfter",
-		name = "Auto pause after",
-		description = "Configures how many minutes passes before pausing a skill while in game and there's no XP, 0 means disabled."
+		keyName = "canvasStat1",
+		name = "First stat",
+		description = CANVAS_ACTIONS_HINT,
+		section = gameScreenSection
 	)
-	@Units(Units.MINUTES)
-	default int pauseSkillAfter()
+	default XpPanelLabel canvasStat1()
 	{
-		return 0;
+		return XpPanelLabel.XP_HOUR;
 	}
 
 	@ConfigItem(
 		position = 4,
-		keyName = "resetSkillRateAfter",
-		name = "Auto reset after",
-		description = "Configures how many minutes passes before resetting a skill's per hour rates while in game and there's no XP, 0 means disabled."
+		keyName = "canvasStat2",
+		name = "Second stat",
+		description = CANVAS_ACTIONS_HINT,
+		section = gameScreenSection
 	)
-	@Units(Units.MINUTES)
-	default int resetSkillRateAfter()
+	default XpPanelLabel canvasStat2()
 	{
-		return 0;
+		return XpPanelLabel.TIME_TO_LEVEL;
 	}
 
 	@ConfigItem(
 		position = 5,
 		keyName = "skillTabOverlayMenuOptions",
-		name = "Add skill tab canvas menu option",
-		description = "Configures whether a menu option to show/hide canvas XP trackers will be added to skills on the skill tab.",
-		section = overlaySection
+		name = "Skills tab: Add to canvas",
+		description = "Adds an option to show or hide a skill on the canvas when you right-click it in the skills tab."
+			+ "<br>With this off, setting a target doesn't add a Classic box.",
+		section = gameScreenSection
 	)
 	default boolean skillTabOverlayMenuOptions()
 	{
@@ -122,33 +157,23 @@ public interface XpTrackerConfig extends Config
 
 	@ConfigItem(
 		position = 6,
-		keyName = "onScreenDisplayMode",
-		name = "On-screen tracker display mode (top)",
-		description = "Configures the information displayed in the first line of on-screen XP overlays.",
-		section = overlaySection
+		keyName = "notifyTarget",
+		name = "Notify at target",
+		description = "By default, RuneLite only notifies you while you're in another window."
+			+ "<br>To change that or the sound, tick this and click the cog next to it on RuneLite's settings page.",
+		section = gameScreenSection
 	)
-	default XpPanelLabel onScreenDisplayMode()
+	default Notification notifyTarget()
 	{
-		return XpPanelLabel.XP_GAINED;
+		return Notification.OFF;
 	}
 
 	@ConfigItem(
-		position = 7,
-		keyName = "onScreenDisplayModeBottom",
-		name = "On-screen tracker display mode (bottom)",
-		description = "Configures the information displayed in the second line of on-screen XP overlays.",
-		section = overlaySection
-	)
-	default XpPanelLabel onScreenDisplayModeBottom()
-	{
-		return XpPanelLabel.XP_HOUR;
-	}
-
-	@ConfigItem(
-		position = 8,
+		position = 4,
 		keyName = "xpPanelLabel1",
-		name = "Top-left XP info label",
-		description = "Configures the information displayed in the top-left of XP info box."
+		name = "Top left",
+		description = ACTIONS_HINT,
+		section = sidePanelSection
 	)
 	default XpPanelLabel xpPanelLabel1()
 	{
@@ -156,22 +181,23 @@ public interface XpTrackerConfig extends Config
 	}
 
 	@ConfigItem(
-		position = 9,
+		position = 5,
 		keyName = "xpPanelLabel2",
-		name = "Top-right XP info label",
-		description = "Configures the information displayed in the top-right of XP info box."
+		name = "Top right",
+		description = ACTIONS_HINT,
+		section = sidePanelSection
 	)
-
 	default XpPanelLabel xpPanelLabel2()
 	{
 		return XpPanelLabel.XP_LEFT;
 	}
 
 	@ConfigItem(
-		position = 10,
+		position = 6,
 		keyName = "xpPanelLabel3",
-		name = "Bottom-left XP info label",
-		description = "Configures the information displayed in the bottom-left of XP info box."
+		name = "Bottom left",
+		description = ACTIONS_HINT,
+		section = sidePanelSection
 	)
 	default XpPanelLabel xpPanelLabel3()
 	{
@@ -179,21 +205,23 @@ public interface XpTrackerConfig extends Config
 	}
 
 	@ConfigItem(
-		position = 11,
+		position = 7,
 		keyName = "xpPanelLabel4",
-		name = "Bottom-right XP info label",
-		description = "Configures the information displayed in the bottom-right of XP info box."
+		name = "Bottom right",
+		description = ACTIONS_HINT,
+		section = sidePanelSection
 	)
 	default XpPanelLabel xpPanelLabel4()
 	{
-		return XpPanelLabel.ACTIONS_LEFT;
+		return XpPanelLabel.TIME_TO_LEVEL;
 	}
 
 	@ConfigItem(
-		position = 12,
+		position = 8,
 		keyName = "progressBarLabel",
-		name = "Progress bar label",
-		description = "Configures the info box progress bar to show time to goal or percentage complete."
+		name = "Bar text",
+		description = "",
+		section = sidePanelSection
 	)
 	default XpProgressBarLabel progressBarLabel()
 	{
@@ -201,21 +229,12 @@ public interface XpTrackerConfig extends Config
 	}
 
 	@ConfigItem(
-		position = 13,
-		keyName = "progressBarTooltipLabel",
-		name = "Tooltip label",
-		description = "Configures the info box progress bar tooltip to show time to goal or percentage complete."
-	)
-	default XpProgressBarLabel progressBarTooltipLabel()
-	{
-		return XpProgressBarLabel.TIME_TO_LEVEL;
-	}
-
-	@ConfigItem(
-		position = 14,
+		position = 9,
 		keyName = "prioritizeRecentXpSkills",
-		name = "Move recently trained skills to top",
-		description = "Configures whether skills should be organized by most recently gained XP."
+		name = "Recently trained on top",
+		description = "Moves a skill to the top of the side panel when you start training it, or start again after it's been idle."
+			+ "<br>After that you can still drag it where you want.",
+		section = sidePanelSection
 	)
 	default boolean prioritizeRecentXpSkills()
 	{
@@ -223,13 +242,107 @@ public interface XpTrackerConfig extends Config
 	}
 
 	@ConfigItem(
-		position = 15,
-		keyName = "wiseOldManOpenOption",
-		name = "Wise Old Man option",
-		description = "Adds an option to the XP info box right-click menu to open Wise Old Man."
+		position = 12,
+		keyName = "intermediateLevelMarkers",
+		name = "Level markers",
+		description = "Marks the levels along the bar, or as many as fit.",
+		section = barSection
 	)
-	default boolean wiseOldManOpenOption()
+	default boolean showIntermediateLevels()
 	{
 		return true;
 	}
+
+	@ConfigItem(
+		position = 11,
+		keyName = "defaultBarColor",
+		name = "Default colour",
+		description = "For every skill you haven't picked a colour for."
+			+ "<br>RuneLite's has one colour for each skill. The others change as the bar fills."
+			+ "<br>The Settings tab in the side panel shows what they look like.",
+		section = barSection
+	)
+	default DefaultBarColor defaultBarColor()
+	{
+		return DefaultBarColor.RUNELITE;
+	}
+
+	@ConfigItem(
+		position = 12,
+		keyName = "logoutPausing",
+		name = "Pause on logout",
+		description = "With this off, the time you're logged out counts towards your XP/hr.",
+		section = pausingSection
+	)
+	default boolean pauseOnLogout()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		position = 13,
+		keyName = "pauseSkillAfter",
+		name = "Pause if idle for",
+		description = "Pauses a skill after this many minutes without XP. 0 turns this off.",
+		section = pausingSection
+	)
+	@Units(Units.MINUTES)
+	default int pauseSkillAfter()
+	{
+		return 0;
+	}
+
+	@ConfigItem(
+		position = 14,
+		keyName = "resetSkillRateAfter",
+		name = "Reset XP/hr if idle",
+		description = "Starts a skill's XP/hr again after this many minutes without XP. Time logged out counts too. 0 turns this off.",
+		section = pausingSection
+	)
+	@Units(Units.MINUTES)
+	default int resetSkillRateAfter()
+	{
+		return 0;
+	}
+
+	@ConfigItem(
+		position = 15,
+		keyName = "idleAfter",
+		name = "Show as idle after",
+		description = "Greys out a skill in One box and Slim bars and moves it down after this many minutes without XP. 0 turns this off."
+			+ "<br>Its time keeps running. To stop that too, use Pause if idle for.",
+		section = pausingSection
+	)
+	@Units(Units.MINUTES)
+	default int idleAfter()
+	{
+		return 3;
+	}
+
+	@ConfigItem(
+		position = 16,
+		keyName = "saveState",
+		name = "Save between sessions",
+		description = "Keeps your XP gained and XP/hr when you close RuneLite."
+			+ "<br>Playing with this off clears what was saved before.",
+		section = pausingSection
+	)
+	default boolean saveState()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		position = 17,
+		keyName = "hideMaxed",
+		name = "Don't track level 99 skills",
+		description = "Leaves out skills that are level 99 or higher, unless you've set a target for them.",
+		section = pausingSection
+	)
+	default boolean hideMaxed()
+	{
+		return false;
+	}
+
+
 }

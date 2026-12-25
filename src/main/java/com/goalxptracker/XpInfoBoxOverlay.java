@@ -25,7 +25,6 @@
  */
 package com.goalxptracker;
 
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Point;
@@ -34,12 +33,12 @@ import java.awt.image.BufferedImage;
 import lombok.AccessLevel;
 import lombok.Getter;
 import net.runelite.api.Experience;
-import static net.runelite.api.MenuAction.RUNELITE_OVERLAY_CONFIG;
+import net.runelite.api.MenuAction;
 import net.runelite.api.Skill;
 import net.runelite.client.ui.FontManager;
-import net.runelite.client.ui.SkillColor;
 import static net.runelite.client.ui.overlay.OverlayManager.OPTION_CONFIGURE;
 import net.runelite.client.ui.overlay.OverlayPanel;
+import net.runelite.client.ui.overlay.components.ComponentConstants;
 import net.runelite.client.ui.overlay.components.ComponentOrientation;
 import net.runelite.client.ui.overlay.components.ImageComponent;
 import net.runelite.client.ui.overlay.components.LineComponent;
@@ -77,7 +76,7 @@ class XpInfoBoxOverlay extends OverlayPanel
 		panelComponent.setGap(new Point(0, XP_AND_PROGRESS_BAR_GAP));
 		iconXpSplitPanel.setBorder(XP_AND_ICON_COMPONENT_BORDER);
 		iconXpSplitPanel.setBackgroundColor(null);
-		addMenuEntry(RUNELITE_OVERLAY_CONFIG, OPTION_CONFIGURE, "XP Tracker overlay");
+		addMenuEntry(MenuAction.RUNELITE_OVERLAY, OPTION_CONFIGURE, "XP Tracker Improved", e -> plugin.openSettings());
 	}
 
 	@Override
@@ -88,21 +87,21 @@ class XpInfoBoxOverlay extends OverlayPanel
 		//Setting the font to rs small font so that the overlay isn't huge
 		graphics.setFont(FontManager.getRunescapeSmallFont());
 
-		final XpSnapshotSingle snapshot = plugin.getSkillSnapshot(skill);
+		final XpSnapshotSingle snapshot = getSnapshot();
 
-		final String leftStr = config.onScreenDisplayMode().getKey();
-		final String rightNum = config.onScreenDisplayMode().getValueFunc().apply(snapshot);
+		final String leftStr = config.canvasStat1().getKey();
+		final String rightNum = config.canvasStat1().getValueFunc().apply(snapshot);
 
 		final LineComponent xpLine = LineComponent.builder()
-			.left(leftStr + ":")
+			.left(leftStr.isEmpty() ? "" : leftStr + ":")
 			.right(rightNum)
 			.build();
 
-		final String bottomLeftStr = config.onScreenDisplayModeBottom().getKey();
-		final String bottomRightNum = config.onScreenDisplayModeBottom().getValueFunc().apply(snapshot);
+		final String bottomLeftStr = config.canvasStat2().getKey();
+		final String bottomRightNum = config.canvasStat2().getValueFunc().apply(snapshot);
 
 		final LineComponent xpLineBottom = LineComponent.builder()
-				.left(bottomLeftStr + ":")
+				.left(bottomLeftStr.isEmpty() ? "" : bottomLeftStr + ":")
 				.right(bottomRightNum)
 				.build();
 
@@ -112,7 +111,13 @@ class XpInfoBoxOverlay extends OverlayPanel
 				.orientation(ComponentOrientation.VERTICAL)
 				.build();
 
-		final ImageComponent imageComponent = new ImageComponent(icon);
+		// With a level between the start and the goal, the bar's ends don't say which one you're on.
+		final boolean showLevel = config.showCurrentLevel()
+			&& snapshot.getStartLevel() < Experience.MAX_VIRT_LEVEL
+			&& Experience.getXpForLevel(snapshot.getStartLevel() + 1) < snapshot.getEndGoalXp();
+		final ImageComponent imageComponent = showLevel
+			? new LevelIcon(icon, Experience.getLevelForXp(snapshot.getEndGoalXp() - snapshot.getXpRemainingToGoal()))
+			: new ImageComponent(icon);
 		final SplitComponent iconXpSplit = SplitComponent.builder()
 				.first(imageComponent)
 				.second(xpSplit)
@@ -122,17 +127,26 @@ class XpInfoBoxOverlay extends OverlayPanel
 
 		iconXpSplitPanel.getChildren().add(iconXpSplit);
 
-		final ProgressBarComponent progressBarComponent = new ProgressBarComponent();
+		// Worked out in the same order as RuneLite's tracker. The snapshot's progress can be a hair off that, which is
+		// enough to show another percentage or fill one pixel less.
+		final double xpGoal = snapshot.getEndGoalXp() - snapshot.getStartGoalXp();
+		double progress = (xpGoal - snapshot.getXpRemainingToGoal()) / xpGoal * 100;
+		// The bar rounds to one decimal, so it would say 100% just before the target is reached.
+		if (progress < 100 && progress > 99.9 && plugin.getTarget(skill) != null)
+		{
+			progress = 99.9;
+		}
 
-		progressBarComponent.setBackgroundColor(new Color(61, 56, 49));
-		progressBarComponent.setForegroundColor(SkillColor.find(skill).getColor());
-
-		progressBarComponent.setLeftLabel(String.valueOf(snapshot.getStartLevel()));
-		progressBarComponent.setRightLabel(snapshot.getEndGoalXp() == Experience.MAX_SKILL_XP
+		final ProgressBarComponent progressBarComponent = new LevelMarkerBar(
+			plugin.getBarColor(skill, snapshot.getSkillProgressToGoal() / 100),
+			progress,
+			XpInfoBox.intermediateLevels(config, snapshot),
+			String.valueOf(snapshot.getStartLevel()),
+			snapshot.getEndGoalXp() == Experience.MAX_SKILL_XP
 			? "200M"
+			: XpInfoBox.isXpGoal(snapshot)
+			? CanvasRow.goalLabel(snapshot.getEndGoalXp())
 			: String.valueOf(snapshot.getEndLevel()));
-
-		progressBarComponent.setValue(snapshot.getSkillProgressToGoal());
 
 		panelComponent.getChildren().add(iconXpSplitPanel);
 		panelComponent.getChildren().add(progressBarComponent);
@@ -140,9 +154,40 @@ class XpInfoBoxOverlay extends OverlayPanel
 		return super.render(graphics);
 	}
 
+	/**
+	 * Leaves room after the text for the arrows in the settings preview.
+	 */
+	void leaveRoomAfterText(int width)
+	{
+		final Rectangle border = XP_AND_ICON_COMPONENT_BORDER;
+		iconXpSplitPanel.setBorder(new Rectangle(border.x, border.y, border.width + width, border.height));
+		panelComponent.setPreferredSize(new Dimension(ComponentConstants.STANDARD_WIDTH + width, 0));
+	}
+
+	/**
+	 * The distance from the box's left edge to its text.
+	 */
+	int getTextLeft()
+	{
+		return BORDER_SIZE + XP_AND_ICON_COMPONENT_BORDER.x + icon.getWidth() + XP_AND_ICON_GAP;
+	}
+
+	/** RuneLite calls this right after drawing the box, while the mouse is on it. */
+	@Override
+	public void onMouseOver()
+	{
+		plugin.showDetails(skill);
+	}
+
+	XpSnapshotSingle getSnapshot()
+	{
+		return plugin.getSkillSnapshot(skill);
+	}
+
 	@Override
 	public String getName()
 	{
-		return super.getName() + skill.getName();
+		// RuneLite's XP Tracker uses the name without "Goal". A different one lets each box keep its own place.
+		return "Goal" + super.getName() + skill.getName();
 	}
 }

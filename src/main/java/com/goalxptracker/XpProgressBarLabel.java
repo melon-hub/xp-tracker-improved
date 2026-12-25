@@ -35,10 +35,18 @@ import static com.goalxptracker.XpInfoBox.TWO_DECIMAL_FORMAT;
 @AllArgsConstructor
 public enum XpProgressBarLabel
 {
-	PERCENTAGE((snap) -> TWO_DECIMAL_FORMAT.format(snap.getSkillProgressToGoal()) + "%"),
-	TIME_TO_LEVEL(XpSnapshotSingle::getTimeTillGoal),
-	HOURS_TO_LEVEL(XpSnapshotSingle::getTimeTillGoalHours)
+	PERCENTAGE("Percentage", (snap) -> TWO_DECIMAL_FORMAT.format(snap.getSkillProgressToGoal()) + "%"),
+	TIME_TO_LEVEL("Time left (days)", XpSnapshotSingle::getTimeTillGoal),
+	HOURS_TO_LEVEL("Time left (hours)", XpSnapshotSingle::getTimeTillGoalHours)
 	;
 
+	/** The name in the settings. */
+	private final String name;
 	private final Function<XpSnapshotSingle, String> valueFunc;
+
+	@Override
+	public String toString()
+	{
+		return name;
+	}
 }

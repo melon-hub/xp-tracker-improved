@@ -148,7 +148,8 @@ class XpState
 		if (resetAfterMinutes > 0)
 		{
 			final long now = System.currentTimeMillis();
-			final int resetAfterMillis = resetAfterMinutes * 60 * 1000;
+			// A long, because 35,792 minutes in milliseconds is too big for an int.
+			final long resetAfterMillis = resetAfterMinutes * 60L * 1000;
 			final long lastChangeMillis = state.getLastChangeMillis();
 			// When pauseSkillAfter is 0, it is effectively disabled
 			if (lastChangeMillis != 0 && (now - lastChangeMillis) >= resetAfterMillis)
@@ -222,10 +223,17 @@ class XpState
 		xpSkills.get(skill).setCompactView(compactView);
 	}
 
+	/** Called when a row is removed, so the skill is also last in the saved session if it comes back. */
+	void removeFromOrder(Skill skill)
+	{
+		order.remove(skill);
+	}
+
 	void setOrder(Skill skill, int newPosition)
 	{
 		int oldPosition = order.indexOf(skill);
-		if (oldPosition != newPosition)
+		// The dragged row or another one can disappear during a drag.
+		if (oldPosition != -1 && newPosition >= 0 && newPosition < order.size() && oldPosition != newPosition)
 		{
 			order.remove(oldPosition);
 			order.add(newPosition, skill);
@@ -234,21 +242,9 @@ class XpState
 
 	private void updateOrder(Skill skill)
 	{
-		if (xpTrackerConfig.prioritizeRecentXpSkills())
+		if (!order.contains(skill))
 		{
-			int idx = order.indexOf(skill);
-			if (idx != 0)
-			{
-				order.remove(skill);
-				order.add(0, skill);
-			}
-		}
-		else
-		{
-			if (!order.contains(skill))
-			{
-				order.add(skill);
-			}
+			order.add(skill);
 		}
 	}
 

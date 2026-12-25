@@ -132,7 +132,8 @@ class XpStateSingle
 	{
 		double xpGained = getCurrentXp() - startLevelExp;
 		double xpGoal = endLevelExp - startLevelExp;
-		return (xpGained / xpGoal) * 100;
+		// Divide last, because 57 of 100 comes out just under 57 otherwise.
+		return xpGained * 100 / xpGoal;
 	}
 
 	private long getSecondsTillLevel()
@@ -158,47 +159,18 @@ class XpStateSingle
 			return "\u221e";
 		}
 
-		// Java 8 doesn't have good duration / period objects to represent spans of time that can be formatted
-		// Rather than importing another dependency like joda time (which is practically built into java 10)
-		// below will be a custom formatter that handles spans larger than 1 day
-		long durationDays = remainingSeconds / (24 * 60 * 60);
-		long durationHours = (remainingSeconds % (24 * 60 * 60)) / (60 * 60);
-		long durationHoursTotal = remainingSeconds / (60 * 60);
-		long durationMinutes = (remainingSeconds % (60 * 60)) / 60;
-		long durationSeconds = remainingSeconds % 60;
-
-		switch (goalTimeType)
+		final long seconds = remainingSeconds % 60;
+		final long minutes = remainingSeconds / 60 % 60;
+		final long hours = remainingSeconds / (60 * 60);
+		if (hours == 0)
 		{
-			case DAYS:
-				if (durationDays > 1)
-				{
-					return String.format("%d days %02d:%02d:%02d", durationDays, durationHours, durationMinutes, durationSeconds);
-				}
-				else if (durationDays == 1)
-				{
-					return String.format("1 day %02d:%02d:%02d", durationHours, durationMinutes, durationSeconds);
-				}
-			case HOURS:
-				if (durationHoursTotal > 1)
-				{
-					return String.format("%d hours %02d:%02d", durationHoursTotal, durationMinutes, durationSeconds);
-				}
-				else if (durationHoursTotal == 1)
-				{
-					return String.format("1 hour %02d:%02d", durationMinutes, durationSeconds);
-				}
-			case SHORT:
-			default:
-				// durationDays = 0 or durationHoursTotal = 0 or goalTimeType = SHORT if we got here.
-				// return time remaining in hh:mm:ss or mm:ss format where hh can be > 24
-				if (durationHoursTotal > 0)
-				{
-					return String.format("%d:%02d:%02d", durationHoursTotal, durationMinutes, durationSeconds);
-				}
-
-				// Minutes and seconds will always be present
-				return String.format("%02d:%02d", durationMinutes, durationSeconds);
+			return String.format("%dm %02ds", minutes, seconds);
 		}
+		if (hours < 24 || goalTimeType != XpGoalTimeType.DAYS)
+		{
+			return String.format("%dh %02dm", hours, minutes);
+		}
+		return String.format("%dd %dh %02dm", hours / 24, hours % 24, minutes);
 	}
 
 	int getXpHr()
@@ -295,6 +267,8 @@ class XpStateSingle
 	XpSnapshotSingle snapshot()
 	{
 		return XpSnapshotSingle.builder()
+			.xpGainedSinceReset(xpGainedSinceReset)
+			.secondsSinceReset(getTimeElapsedInSeconds())
 			.startLevel(Experience.getLevelForXp(startLevelExp))
 			.endLevel(Experience.getLevelForXp(endLevelExp))
 			.xpGainedInSession(getTotalXpGained())

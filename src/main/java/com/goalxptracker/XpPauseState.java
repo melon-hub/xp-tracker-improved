@@ -85,7 +85,8 @@ class XpPauseState
 		else if (pauseAfterMinutes > 0)
 		{
 			final long now = System.currentTimeMillis();
-			final int pauseAfterMillis = pauseAfterMinutes * 60 * 1000;
+			// A long, because 35,792 minutes in milliseconds is too big for an int.
+			final long pauseAfterMillis = pauseAfterMinutes * 60L * 1000;
 			final long lastChangeMillis = state.getLastChangeMillis();
 			// When config.pauseSkillAfter is 0, it is effectively disabled
 			if (lastChangeMillis != 0 && (now - lastChangeMillis) >= pauseAfterMillis)

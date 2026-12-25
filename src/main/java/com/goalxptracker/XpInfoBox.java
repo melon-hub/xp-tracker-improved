@@ -29,6 +29,8 @@ package com.goalxptracker;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.EventQueue;
+import java.awt.GraphicsConfiguration;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.RoundingMode;
@@ -42,6 +44,7 @@ import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JSeparator;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
@@ -51,20 +54,21 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import net.runelite.api.Client;
 import net.runelite.api.Experience;
+import net.runelite.api.GameState;
 import net.runelite.api.Skill;
 import net.runelite.client.game.SkillIconManager;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.FontManager;
-import net.runelite.client.ui.SkillColor;
 import net.runelite.client.ui.components.MouseDragEventForwarder;
-import net.runelite.client.ui.components.ProgressBar;
 import net.runelite.client.util.ColorUtil;
-import net.runelite.client.util.LinkBrowser;
 import net.runelite.client.util.QuantityFormatter;
 
 class XpInfoBox extends JPanel
 {
+	/** The property that changes when the row is shrunk or opened. */
+	static final String COMPACT = "compact";
+
 	static final DecimalFormat TWO_DECIMAL_FORMAT = new DecimalFormat("0.00");
 
 	static
@@ -76,9 +80,9 @@ class XpInfoBox extends JPanel
 	private static final String PROGRESS_BAR_TOOLTIP =
 		"<html>%s Actions done<br/>"
 			+ "%s Actions/hr<br/>"
-			+ "%s %s</html>";
+			+ "%s till goal lvl</html>";
 	private static final String PROGRESS_BAR_TOOLTIP_NO_ACTIONS =
-		"<html>%s %s</html>";
+		"<html>%s till goal lvl</html>";
 	private static final String HTML_LABEL_TEMPLATE =
 		"<html><body style='color:%s'>%s<span style='color:white'>%s</span></body></html>";
 
@@ -101,15 +105,21 @@ class XpInfoBox extends JPanel
 	private final JPanel headerPanel = new JPanel();
 
 	/* Contains all the skill information (exp gained, per hour, etc) */
+	@Getter(AccessLevel.PACKAGE)
 	private final JPanel statsPanel = new JPanel();
 
 	// Contains progress bar and compact-view icon
 	private final JPanel progressWrapper = new JPanel();
 
+	@Getter(AccessLevel.PACKAGE)
+	private final JLabel headerSkillIcon;
+
 	// Contains skill icon
 	private final JLabel compactSkillIcon;
 
-	private final ProgressBar progressBar = new ProgressBar();
+	private final LevelMarkerPanelBar progressBar = new LevelMarkerPanelBar();
+
+	private final RowButtons buttons;
 
 	private final JLabel topLeftStat = new JLabel();
 	private final JLabel bottomLeftStat = new JLabel();
@@ -118,12 +128,19 @@ class XpInfoBox extends JPanel
 	private final JMenuItem pauseSkill = new JMenuItem("Pause");
 	private final JMenuItem canvasItem = new JMenuItem(ADD_STATE);
 
+	private final GoalXpTrackerPlugin xpTrackerPlugin;
+	private final Client client;
 	private final XpTrackerConfig xpTrackerConfig;
 
 	private boolean paused = false;
+	/** The event time of the click or key that closed the target popup. */
+	private long popupClosedAt;
+	private double progress;
 
 	XpInfoBox(GoalXpTrackerPlugin xpTrackerPlugin, XpTrackerConfig xpTrackerConfig, Client client, JComponent panel, Skill skill, SkillIconManager iconManager)
 	{
+		this.xpTrackerPlugin = xpTrackerPlugin;
+		this.client = client;
 		this.xpTrackerConfig = xpTrackerConfig;
 		this.panel = panel;
 		this.skill = skill;
@@ -134,41 +151,53 @@ class XpInfoBox extends JPanel
 		container.setLayout(new BorderLayout());
 		container.setBackground(ColorScheme.DARKER_GRAY_COLOR);
 
-		// Create open xp tracker menu
-		final JMenuItem openXpTracker = new JMenuItem("Open Wise Old Man");
-		openXpTracker.addActionListener(e -> LinkBrowser.browse(XpPanel.buildXpTrackerUrl(
-			client.getWorldType(), client.getLocalPlayer(), skill)));
-
 		// Create reset menu
 		final JMenuItem reset = new JMenuItem("Reset");
 		reset.addActionListener(e -> xpTrackerPlugin.resetSkillState(skill));
 
 		// Create reset others menu
-		final JMenuItem resetOthers = new JMenuItem("Reset others");
+		final JMenuItem resetOthers = new JMenuItem("Reset other skills");
 		resetOthers.addActionListener(e -> xpTrackerPlugin.resetOtherSkillState(skill));
 
 		// Create reset per hour menu
-		final JMenuItem resetPerHour = new JMenuItem("Reset/hr");
+		final JMenuItem resetPerHour = new JMenuItem("Reset XP/hr");
 		resetPerHour.addActionListener(e -> xpTrackerPlugin.resetSkillPerHourState(skill));
 
 		// Create reset others menu
 		pauseSkill.addActionListener(e -> xpTrackerPlugin.pauseSkill(skill, !paused));
 
+		final JMenuItem setTarget = new JMenuItem(GoalXpTrackerPlugin.MENUOP_SET_TARGET);
+		setTarget.addActionListener(e -> openTargetPopup());
+		final JMenuItem clearTarget = new JMenuItem(GoalXpTrackerPlugin.MENUOP_CLEAR_TARGET);
+		clearTarget.addActionListener(e -> xpTrackerPlugin.clearTarget(xpTrackerPlugin.session(), skill));
+
+		final JSeparator belowTarget = new JPopupMenu.Separator();
+
 		// Create popup menu
 		final JPopupMenu popupMenu = new JPopupMenu();
 		popupMenu.setBorder(new EmptyBorder(5, 5, 5, 5));
-		popupMenu.add(openXpTracker);
-		popupMenu.add(reset);
-		popupMenu.add(resetOthers);
-		popupMenu.add(resetPerHour);
+		popupMenu.add(setTarget);
+		popupMenu.add(clearTarget);
+		popupMenu.add(belowTarget);
 		popupMenu.add(pauseSkill);
+		popupMenu.add(reset);
+		popupMenu.add(resetPerHour);
+		popupMenu.add(resetOthers);
+		popupMenu.addSeparator();
 		popupMenu.add(canvasItem);
 		popupMenu.addPopupMenuListener(new PopupMenuListener()
 		{
 			@Override
 			public void popupMenuWillBecomeVisible(PopupMenuEvent popupMenuEvent)
 			{
-				openXpTracker.setVisible(xpTrackerConfig.wiseOldManOpenOption());
+				final boolean loggedIn = client.getGameState() == GameState.LOGGED_IN;
+				final boolean hasTarget = xpTrackerPlugin.getTarget(skill) != null;
+				setTarget.setText(hasTarget ? GoalXpTrackerPlugin.MENUOP_CHANGE_TARGET : GoalXpTrackerPlugin.MENUOP_SET_TARGET);
+				setTarget.setVisible(xpTrackerPlugin.canSetTarget(skill));
+				setTarget.setEnabled(loggedIn);
+				clearTarget.setVisible(hasTarget);
+				clearTarget.setEnabled(loggedIn);
+				belowTarget.setVisible(setTarget.isVisible() || clearTarget.isVisible());
 				canvasItem.setText(xpTrackerPlugin.hasOverlay(skill) ? REMOVE_STATE : ADD_STATE);
 			}
 
@@ -212,17 +241,18 @@ class XpInfoBox extends JPanel
 		statsPanel.add(bottomLeftStat);  // bottom left
 		statsPanel.add(bottomRightStat); // bottom right
 
-		JLabel headerSkillIcon = getSkillIcon(iconManager, skill, 35, 35, false);
+		headerSkillIcon = getSkillIcon(iconManager, skill, 35, 35, false);
 		headerPanel.add(headerSkillIcon, BorderLayout.WEST);
 		headerPanel.add(statsPanel, BorderLayout.CENTER);
 
 		progressWrapper.setBackground(ColorScheme.DARKER_GRAY_COLOR);
 		progressWrapper.setLayout(new BorderLayout());
+		progressWrapper.setInheritsPopupMenu(true);
 		progressWrapper.setBorder(DEFAULT_PROGRESS_WRAPPER_BORDER);
 
 		progressBar.setMaximumValue(100);
 		progressBar.setBackground(new Color(61, 56, 49));
-		progressBar.setForeground(SkillColor.find(skill).getColor());
+		updateBarColor();
 		progressBar.setDimmedText("Paused");
 
 		compactSkillIcon = getSkillIcon(iconManager, skill, 25, 16, true);
@@ -230,6 +260,9 @@ class XpInfoBox extends JPanel
 
 		progressWrapper.add(compactSkillIcon, BorderLayout.WEST);
 		progressWrapper.add(progressBar, BorderLayout.CENTER);
+		buttons = new RowButtons(container, this::openTargetPopup, this::toggleCompactView);
+		buttons.watch(progressBar);
+		progressWrapper.add(buttons, BorderLayout.EAST);
 
 		container.add(headerPanel, BorderLayout.NORTH);
 		container.add(progressWrapper, BorderLayout.SOUTH);
@@ -252,7 +285,7 @@ class XpInfoBox extends JPanel
 			{
 				if (e.getButton() == MouseEvent.BUTTON1)
 				{
-					xpTrackerPlugin.setSkillCompactViewState(skill, toggleCompactView());
+					toggleCompactView();
 				}
 			}
 		};
@@ -264,10 +297,15 @@ class XpInfoBox extends JPanel
 
 	void reset()
 	{
-		canvasItem.setText(ADD_STATE);
-		setCompactView(false);
-		panel.remove(this);
-		panel.revalidate();
+		// Queued behind any XP update still waiting to be drawn, because drawing that update afterwards would bring the row back.
+		SwingUtilities.invokeLater(() ->
+		{
+			canvasItem.setText(ADD_STATE);
+			setCompactView(false);
+			buttons.setVisible(false);
+			panel.remove(this);
+			panel.revalidate();
+		});
 	}
 
 	void update(boolean updated, boolean paused, XpSnapshotSingle xpSnapshotSingle)
@@ -275,18 +313,68 @@ class XpInfoBox extends JPanel
 		SwingUtilities.invokeLater(() -> rebuildAsync(updated, paused, xpSnapshotSingle));
 	}
 
-	private boolean toggleCompactView()
+	JComponent getProgressBar()
 	{
-		final boolean isCompact = !headerPanel.isVisible();
-		setCompactView(!isCompact);
-		return !isCompact;
+		return progressBar;
+	}
+
+	/** Top left, top right, bottom left and bottom right. */
+	List<JComponent> getStats()
+	{
+		return List.of(topLeftStat, topRightStat, bottomLeftStat, bottomRightStat);
+	}
+
+	boolean isCompact()
+	{
+		return !headerPanel.isVisible();
+	}
+
+	private void toggleCompactView()
+	{
+		changeCompactView(!isCompact());
+	}
+
+	/** Does the same as the player shrinking or opening it, so it's saved. */
+	void changeCompactView(boolean compact)
+	{
+		setCompactView(compact);
+		xpTrackerPlugin.setSkillCompactViewState(skill, compact);
+	}
+
+	private void openTargetPopup()
+	{
+		if (EventQueue.getMostRecentEventTime() == popupClosedAt)
+		{
+			// The same click on the cog just closed the popup, so don't open it again.
+			return;
+		}
+
+		final TargetPopup popup = createTargetPopup();
+		final GraphicsConfiguration screen = getGraphicsConfiguration();
+		final int bottom = screen.getBounds().y + screen.getBounds().height - getToolkit().getScreenInsets(screen).bottom;
+		final int height = popup.getPreferredSize().height;
+		final boolean fitsBelow = getLocationOnScreen().y + getHeight() + height <= bottom;
+		popup.show(this, 0, fitsBelow ? getHeight() : -height);
+	}
+
+	TargetPopup createTargetPopup()
+	{
+		return new TargetPopup(xpTrackerPlugin, client, skill, getWidth(), () -> popupClosedAt = EventQueue.getMostRecentEventTime());
+	}
+
+	void updateBarColor()
+	{
+		progressBar.setColor(xpTrackerPlugin.getBarColor(skill, progress));
 	}
 
 	private void setCompactView(final boolean compact)
 	{
+		final boolean before = isCompact();
 		progressWrapper.setBorder(compact ? COMPACT_PROGRESS_WRAPPER_BORDER : DEFAULT_PROGRESS_WRAPPER_BORDER);
 		headerPanel.setVisible(!compact);
 		compactSkillIcon.setVisible(compact);
+		buttons.setCompact(compact);
+		firePropertyChange(COMPACT, before, compact);
 	}
 
 	private static JLabel getSkillIcon(SkillIconManager iconManager, Skill skill, int width, int height, boolean small)
@@ -301,6 +389,44 @@ class XpInfoBox extends JPanel
 		return skillIcon;
 	}
 
+	/**
+	 * Shows a changed goal if the skill already has a row. No XP was gained, so it isn't added or moved to the top.
+	 */
+	void updateGoal(XpSnapshotSingle xpSnapshotSingle)
+	{
+		SwingUtilities.invokeLater(() ->
+		{
+			if (getParent() == panel)
+			{
+				rebuildAsync(true, paused, xpSnapshotSingle);
+			}
+		});
+	}
+
+	/** Where each level between the start and the goal goes on the bar, in percent. */
+	static List<Integer> intermediateLevels(XpTrackerConfig config, XpSnapshotSingle snapshot)
+	{
+		if (!config.showIntermediateLevels() || snapshot.getEndLevel() <= snapshot.getStartLevel())
+		{
+			return Collections.emptyList();
+		}
+
+		final List<Integer> positions = new ArrayList<>();
+		for (int level = snapshot.getStartLevel() + 1; level <= snapshot.getEndLevel() && Experience.getXpForLevel(level) < snapshot.getEndGoalXp(); level++)
+		{
+			double relativeStartExperience = Experience.getXpForLevel(level) - snapshot.getStartGoalXp();
+			double relativeEndExperience = snapshot.getEndGoalXp() - snapshot.getStartGoalXp();
+			positions.add((int) (relativeStartExperience / relativeEndExperience * 100));
+		}
+		return positions;
+	}
+
+	/** Whether the goal is between two levels, so the bar ends with an amount instead of a level. */
+	static boolean isXpGoal(XpSnapshotSingle snapshot)
+	{
+		return snapshot.getEndGoalXp() > 0 && !CanvasRow.isLevel(snapshot.getEndGoalXp());
+	}
+
 	private void rebuildAsync(boolean updated, boolean skillPaused, XpSnapshotSingle xpSnapshotSingle)
 	{
 		if (updated)
@@ -311,48 +437,29 @@ class XpInfoBox extends JPanel
 				panel.revalidate();
 			}
 
-			if (xpTrackerConfig.prioritizeRecentXpSkills())
-			{
-				panel.setComponentZOrder(this, 0);
-			}
-
 			paused = skillPaused;
 
 			// Update progress bar
 			progressBar.setValue((int) xpSnapshotSingle.getSkillProgressToGoal());
+			progress = xpSnapshotSingle.getSkillProgressToGoal() / 100;
+			updateBarColor();
 			progressBar.setCenterLabel(xpTrackerConfig.progressBarLabel().getValueFunc().apply(xpSnapshotSingle));
 			progressBar.setLeftLabel("Lvl. " + xpSnapshotSingle.getStartLevel());
 			progressBar.setRightLabel(xpSnapshotSingle.getEndGoalXp() == Experience.MAX_SKILL_XP
 				? "200M"
+				: isXpGoal(xpSnapshotSingle)
+				? CanvasRow.goalLabel(xpSnapshotSingle.getEndGoalXp())
 				: "Lvl. " + xpSnapshotSingle.getEndLevel());
 
-			// Add intermediate level positions to progressBar
-			if (xpTrackerConfig.showIntermediateLevels() && xpSnapshotSingle.getEndLevel() - xpSnapshotSingle.getStartLevel() > 1)
-			{
-				final List<Integer> positions = new ArrayList<>();
+			progressBar.setPositions(intermediateLevels(xpTrackerConfig, xpSnapshotSingle));
 
-				for (int level = xpSnapshotSingle.getStartLevel() + 1; level <= xpSnapshotSingle.getEndLevel(); level++)
-				{
-					double relativeStartExperience = Experience.getXpForLevel(level) - xpSnapshotSingle.getStartGoalXp();
-					double relativeEndExperience = xpSnapshotSingle.getEndGoalXp() - xpSnapshotSingle.getStartGoalXp();
-					positions.add((int) (relativeStartExperience / relativeEndExperience * 100));
-				}
-
-				progressBar.setPositions(positions);
-			}
-			else
-			{
-				progressBar.setPositions(Collections.emptyList());
-			}
-
-			XpProgressBarLabel tooltipLabel = xpTrackerConfig.progressBarTooltipLabel();
+			final String timeLeft = XpProgressBarLabel.TIME_TO_LEVEL.getValueFunc().apply(xpSnapshotSingle);
 
 			if (isCombatSkill(skill))
 			{
 				progressBar.setToolTipText(String.format(
 					PROGRESS_BAR_TOOLTIP_NO_ACTIONS,
-					tooltipLabel.getValueFunc().apply(xpSnapshotSingle),
-					tooltipLabel == XpProgressBarLabel.PERCENTAGE ? "of goal" : "till goal lvl"));
+					timeLeft));
 			}
 			else
 			{
@@ -360,8 +467,7 @@ class XpInfoBox extends JPanel
 					PROGRESS_BAR_TOOLTIP,
 					xpSnapshotSingle.getActionsInSession(),
 					xpSnapshotSingle.getActionsPerHour(),
-					tooltipLabel.getValueFunc().apply(xpSnapshotSingle),
-					tooltipLabel == XpProgressBarLabel.PERCENTAGE ? "of goal" : "till goal lvl"));
+					timeLeft));
 			}
 
 			progressBar.setDimmed(skillPaused);
@@ -394,7 +500,7 @@ class XpInfoBox extends JPanel
 	private String htmlLabel(XpPanelLabel panelLabel, XpSnapshotSingle xpSnapshotSingle)
 	{
 		// hide actions for combat skills
-		if (isActions(panelLabel) && isCombatSkill(skill))
+		if (panelLabel == XpPanelLabel.NOTHING || panelLabel.isActions() && isCombatSkill(skill))
 		{
 			return "";
 		}
@@ -404,12 +510,7 @@ class XpInfoBox extends JPanel
 		return htmlLabel(key, value);
 	}
 
-	private static boolean isActions(XpPanelLabel panelLabel)
-	{
-		return panelLabel == XpPanelLabel.ACTIONS_LEFT || panelLabel == XpPanelLabel.ACTIONS_HOUR || panelLabel == XpPanelLabel.ACTIONS_DONE;
-	}
-
-	private static boolean isCombatSkill(Skill skill)
+	static boolean isCombatSkill(Skill skill)
 	{
 		return skill == Skill.ATTACK || skill == Skill.STRENGTH || skill == Skill.DEFENCE || skill == Skill.HITPOINTS || skill == Skill.RANGED;
 	}
