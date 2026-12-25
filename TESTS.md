@@ -1,0 +1,34 @@
+# The tests
+
+```
+./gradlew test
+```
+
+About 3 minutes. It needs Java 11 or newer and RuneLite's own download server, repo.runelite.net. The tests aren't in the version on the Plugin Hub, because the comparison needs reflection and RuneLite's own package, which plugins there can't use.
+
+| Tests | What they check |
+|---|---|
+| `SameAs*Test` | The same sessions played into RuneLite's XP Tracker and this one: numbers, words, menus, what's saved, and for a sample of steps every pixel of the side panel and the Classic box, with the text on the side panel's bars compared as words. What may differ is listed in the test |
+| `ComparisonCanFailTest` | That the comparison notices planted faults |
+| `UpstreamTest`, `OriginalTrackerNamesTest` | That RuneLite hasn't changed its tracker, or the names we look for in it |
+| `SavedNamesTest` | That nothing players have saved was renamed |
+| `Target*Test`, `HiddenMaxedTest` | Targets: setting, passing, clearing, the popup, and level 99s |
+| `PercentagesTest` | That a target's percentage never says you're there early, and that the Classic box rounds as RuneLite's does |
+| `Session*Test`, `ComingBackTest`, `ActionOrderTest` | Restarts, world hops, other accounts, damaged saves, and things that arrive in another order |
+| `Canvas*Test`, `LevelMarkerPanelBarTest`, `HoverTextTest` | The boxes on the game screen, the bars and the hovers |
+| `Settings*Test`, `RuneLitePageTest`, `OpenSettingsTest` | Both settings pages |
+| `BothTrackersTest` | Running beside RuneLite's own tracker |
+
+`PanelWindowTest` clicks through the side panel with a real mouse and keyboard, so it needs a screen and only runs with `-Pdisplay`: `./gradlew test -Pdisplay --tests '*PanelWindowTest'`.
+
+**Not covered:** the game itself. The tests use a pretend one, so menu order in the skills tab, typing into the game's own prompt, desktop notifications and frame rate have to be tried in RuneLite.
+
+## Running the plugin
+
+```
+./gradlew run
+```
+
+For a Jagex account, follow [RuneLite's login steps](https://github.com/runelite/runelite/wiki/Using-Jagex-Accounts).
+
+When RuneLite changes its XP Tracker, see [MAINTAINING.md](MAINTAINING.md).

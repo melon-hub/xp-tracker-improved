@@ -16,6 +16,17 @@ repositories {
 def runeLiteVersion = 'latest.release'
 def pluginMainClass = 'com.goalxptracker.GoalXpTrackerPluginTest'
 
+// The programs that draw the README and GALLERY.md pictures. They use the tests' pretend game, but aren't tests
+sourceSets {
+	pictures {
+		compileClasspath += test.output + main.output
+	}
+}
+
+configurations {
+	picturesImplementation.extendsFrom testImplementation
+}
+
 dependencies {
 	compileOnly group: 'net.runelite', name:'client', version: runeLiteVersion
 
@@ -23,6 +34,7 @@ dependencies {
 	annotationProcessor 'org.projectlombok:lombok:1.18.30'
 
 	testImplementation 'junit:junit:4.12'
+	testImplementation 'org.mockito:mockito-core:5.14.2'
 	testImplementation group: 'net.runelite', name:'client', version: runeLiteVersion
 	testImplementation group: 'net.runelite', name:'jshell', version: runeLiteVersion
 }
@@ -34,11 +46,60 @@ tasks.withType(JavaCompile).configureEach {
 	options.release.set(11)
 }
 
+// The comparison tests reach into RuneLite's own XP Tracker package, which Java refuses while its jar is signed
+def isClientJar = { File file -> file.name ==~ /client-\d.*\.jar/ }
+def unsignedClient = tasks.register('unsignedClient', Jar) {
+	archiveBaseName = 'unsigned-client'
+	from { configurations.testRuntimeClasspath.filter(isClientJar).collect { zipTree(it) } }
+	exclude 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA'
+}
+
+test {
+	// The tests don't use the picture code, but compiling it here shows when a change to the test classes breaks it
+	dependsOn 'picturesClasses'
+	classpath = files(unsignedClient) + classpath.filter { !isClientJar(it) }
+	maxHeapSize = '2g'
+	// Gradle deals the test classes out in order of name, so with four workers SameAsPart1Test to 4 run side by side
+	maxParallelForks = Math.min(4, Runtime.runtime.availableProcessors())
+	// With -Pdisplay, PanelWindowTest clicks around in a real window too
+	systemProperty 'java.awt.headless', !project.hasProperty('display')
+}
+
+tasks.register('pictures', JavaExec) {
+	description = 'Draws the README pictures from the plugin itself'
+	classpath = sourceSets.pictures.output + test.classpath
+	mainClass = 'com.goalxptracker.Pictures'
+	systemProperty 'java.awt.headless', 'true'
+	args file('images/gallery').absolutePath
+}
+
+tasks.register('gallery', JavaExec) {
+	description = 'Draws the canvas and bars in every state, for GALLERY.md. Gallery.java says how to compare two versions.'
+	classpath = sourceSets.pictures.output + test.classpath
+	mainClass = 'com.goalxptracker.Gallery'
+	systemProperty 'java.awt.headless', 'true'
+	def to = project.findProperty('to')
+	if (project.hasProperty('against') && !to) {
+		throw new GradleException('-Pagainst also needs -Pto=folder, for the pictures to compare')
+	}
+	args to ? '' : file('images/gallery/states').absolutePath, to ? file(to).absolutePath : '', project.hasProperty('against') ? file(project.property('against')).absolutePath : ''
+}
+
+// Only the launcher, because RuneLite loads every class in its plugin packages and the comparison tests can't run in it.
+def launcher = tasks.register('launcher', Sync) {
+	from(sourceSets.test.output) {
+		include 'com/goalxptracker/GoalXpTrackerPluginTest.class'
+	}
+	into layout.buildDirectory.dir('launcher')
+}
+
 tasks.register('run', JavaExec) {
-	classpath = sourceSets.test.runtimeClasspath
+	classpath = files(launcher) + sourceSets.main.output + configurations.testRuntimeClasspath
 	mainClass = pluginMainClass
 
 	jvmArgs "-ea"
+	// Its own .runelite folder, so it can't change the settings of a RuneLite you already use
+	systemProperty 'user.home', file('home').absolutePath
 	args "--developer-mode", "--debug"
 }
 
@@ -50,7 +111,7 @@ tasks.register('shadowJar', Jar) {
 
 	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 	from sourceSets.main.output
-	from sourceSets.test.output
+	from launcher
 	from {
 		configurations.testRuntimeClasspath.collect { file ->
 			file.isDirectory() ? file : zipTree(file)
@@ -62,6 +123,7 @@ tasks.register('shadowJar', Jar) {
 	exclude 'META-INF/*.DSA'
 	exclude 'META-INF/*.RSA'
 	exclude '**/module-info.class'
+	exclude 'org/mockito/**', 'net/bytebuddy/**', 'junit/**', 'org/junit/**'
 
 	group = BasePlugin.BUILD_GROUP
 	archiveClassifier.set('shadow')
