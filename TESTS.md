@@ -11,15 +11,18 @@ About 3 minutes. It needs Java 11 or newer and RuneLite's own download server, r
 | `SameAs*Test` | The same sessions played into RuneLite's XP Tracker and this one: numbers, words, menus, what's saved, and for a sample of steps every pixel of the side panel and the Classic box, with the text on the side panel's bars compared as words. What may differ is listed in the test |
 | `ComparisonCanFailTest` | That the comparison notices planted faults |
 | `UpstreamTest`, `OriginalTrackerNamesTest` | That RuneLite hasn't changed its tracker, or the names we look for in it |
-| `DocsTest` | That the README, gallery, changelog and issue forms match the plugin, and that this page and MAINTAINING.md are complete |
+| `DocsTest`, `GuideTest` | That the README, guide, gallery, changelog and issue forms match the plugin, the guide's settings tables too, and that this page and MAINTAINING.md are complete |
 | `SavedNamesTest` | That nothing players have saved was renamed |
 | `Target*Test`, `HiddenMaxedTest` | Targets: setting, passing, clearing, the popup, and level 99s |
 | `PercentagesTest` | That a target's percentage never says you're there early, and that the Classic box rounds as RuneLite's does |
 | `Session*Test`, `ComingBackTest`, `ActionOrderTest` | Restarts, world hops, other accounts, damaged saves, and things that arrive in another order |
 | `Canvas*Test`, `LevelMarkerPanelBarTest`, `HoverTextTest` | The boxes on the game screen, the bars and the hovers |
+| `RecentRateTest`, `ShownRateTest` | XP/hr and time left: how far out they are for about 45 made up ways of training, where they're shown, and what clears them |
+| `AgilityLapsTest` | Laps instead of actions on RuneLite's Agility courses, and actions anywhere else |
 | `Settings*Test`, `RuneLitePageTest`, `OpenSettingsTest` | Both settings pages |
 | `SidePanelTest` | That long numbers in the side panel don't touch |
 | `RandomPlayTest` | Random sessions, with every canvas rule checked after each step |
+| `SillySetupsTest` | A target on every skill, every skill added, and limits far too high, all drawn without a row missing |
 | `BothTrackersTest` | Running beside RuneLite's own tracker |
 
 `PanelWindowTest` clicks through the side panel with a real mouse and keyboard, so it needs a screen and only runs with `-Pdisplay`: `./gradlew test -Pdisplay --tests '*PanelWindowTest'`.

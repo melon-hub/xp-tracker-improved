@@ -48,7 +48,7 @@ public class ComparisonCanFailTest
 	/** Two trackers that have done the same: Attack part of the way from level 66 to 70. */
 	private static Tracker[] both(boolean markers) throws Exception
 	{
-		Tracker[] both = {new OriginalTracker(), new ReplicaTracker()};
+		Tracker[] both = {new OriginalTracker(), ReplicaTracker.sinceReset()};
 		for (Tracker t : both)
 		{
 			FakeClock.set(t.clock);

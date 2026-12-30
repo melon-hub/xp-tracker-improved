@@ -24,6 +24,7 @@
  */
 package com.goalxptracker;
 
+import com.google.common.annotations.VisibleForTesting;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -174,7 +175,14 @@ class XpState
 	 */
 	void initializeSkill(Skill skill, long currentXp)
 	{
-		xpSkills.put(skill, new XpStateSingle(currentXp));
+		xpSkills.put(skill, create(skill, currentXp));
+	}
+
+	/** Farming comes in runs hours apart, so only an average since the last reset says anything about it. */
+	@VisibleForTesting
+	XpStateSingle create(Skill skill, long startXp)
+	{
+		return new XpStateSingle(startXp, skill == Skill.FARMING ? null : new RecentRate());
 	}
 
 	void initializeOverall(long currentXp)
@@ -196,7 +204,7 @@ class XpState
 	@NonNull
 	XpStateSingle getSkill(Skill skill)
 	{
-		return xpSkills.computeIfAbsent(skill, (s) -> new XpStateSingle(-1));
+		return xpSkills.computeIfAbsent(skill, (s) -> create(s, -1));
 	}
 
 	/**
@@ -286,7 +294,7 @@ class XpState
 		{
 			Skill skill = entry.getKey();
 			XpSaveSingle s = entry.getValue();
-			XpStateSingle state = new XpStateSingle(s.startXp);
+			XpStateSingle state = create(skill, s.startXp);
 			state.restore(s);
 			xpSkills.put(skill, state);
 			order.add(skill);

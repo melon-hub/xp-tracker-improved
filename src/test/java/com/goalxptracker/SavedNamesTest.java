@@ -10,6 +10,7 @@ import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.plugins.PluginDescriptor;
 import org.junit.After;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
@@ -113,14 +114,14 @@ public class SavedNamesTest
 		tracker.plugin.saveBarColor(Skill.ATTACK, BarColor.save(new Color(0xEC, 0xCC, 0x48)));
 		assertEquals("#ECCC48", tracker.configured.get("barColor_ATTACK"));
 
-		tracker.configured.put("barColor_ATTACK", "#40C0FF");
-		assertEquals(new Color(0x40, 0xC0, 0xFF), tracker.plugin.getBarColor(Skill.ATTACK, 0).getColor());
+		tracker.configured.put("barColor_ATTACK", "#4080FF");
+		assertEquals(new Color(0x40, 0x80, 0xFF), tracker.plugin.getBarColor(Skill.ATTACK, 0));
 	}
 
 	@Test
 	public void session() throws Exception
 	{
-		final String saved = "{\"skills\":{\"ATTACK\":{\"s\":496254,\"br\":20,\"ar\":10,\"t\":1000}},\"compactViewSkills\":[\"ATTACK\"],"
+		final String saved = "{\"skills\":{\"ATTACK\":{\"s\":496254,\"br\":20,\"ar\":10,\"t\":1000,\"r\":[60,90,10,3,0,0]}},\"compactViewSkills\":[\"ATTACK\"],"
 			+ "\"overall\":{\"s\":497408,\"br\":20,\"ar\":10,\"t\":1000}}";
 		final XpSave save = new Gson().fromJson(saved, XpSave.class);
 		assertEquals(saved, new Gson().toJson(save));
@@ -129,6 +130,7 @@ public class SavedNamesTest
 		assertEquals(20, save.skills.get(Skill.ATTACK).xpGainedBeforeReset);
 		assertEquals(10, save.skills.get(Skill.ATTACK).xpGainedSinceReset);
 		assertEquals(1000, save.skills.get(Skill.ATTACK).time);
+		assertArrayEquals(new int[]{60, 90, 10, 3, 0, 0}, save.skills.get(Skill.ATTACK).recent);
 
 		// Under the key it has now
 		final ReplicaTracker tracker = new ReplicaTracker();

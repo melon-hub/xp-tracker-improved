@@ -11,8 +11,10 @@ import java.util.Comparator;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import net.runelite.api.Experience;
+import net.runelite.api.MenuEntry;
 import net.runelite.api.Point;
 import net.runelite.api.Skill;
 import static net.runelite.api.Skill.ATTACK;
@@ -227,9 +229,9 @@ public class CanvasBoxTest
 		assertEquals(LEVEL_70 + 6000, row.getXp());
 		assertEquals(LEVEL_70 + 1000, row.getStartXp());
 		assertEquals(LEVEL_75, row.getGoalXp());
-		// 30,000 XP/hr with 466,794 left
-		assertEquals("30K/hr", row.getStatus());
-		assertEquals("15h 33m", row.getTimeLeft());
+		// 1,000 XP in 10 minutes, as the first drop only starts the clock, with 466,794 left
+		assertEquals("6000/hr", row.getStatus());
+		assertEquals("3d 5h", row.getTimeLeft());
 		// 5,000 of 471,794
 		assertEquals("1.0%", row.getPercent());
 	}
@@ -517,16 +519,56 @@ public class CanvasBoxTest
 		tracker.gain(ATTACK, 10);
 		tracker.gain(STRENGTH, 10);
 		hover(5);
-		assertEquals(Arrays.asList("Set target Attack", "Remove from canvas Attack"), boxMenu());
+		assertEquals(Arrays.asList("Set target Attack", "Pause Attack", "Remove from canvas Attack"), boxMenu());
 		hover(45);
-		assertEquals(Arrays.asList("Set target Strength", "Remove from canvas Strength"), boxMenu());
+		assertEquals(Arrays.asList("Set target Strength", "Pause Strength", "Remove from canvas Strength"), boxMenu());
 		tracker.typeTarget(STRENGTH, "99");
 		hover(5);
-		assertEquals(Arrays.asList("Remove from canvas Strength", "Change target Strength"), boxMenu().stream().sorted(Comparator.reverseOrder()).collect(Collectors.toList()));
+		assertEquals(Arrays.asList("Remove from canvas Strength", "Pause Strength", "Change target Strength"), boxMenu().stream().sorted(Comparator.reverseOrder()).collect(Collectors.toList()));
 		tracker.choose(STRENGTH, "Clear target");
 		hover(5);
-		assertEquals("says it's a new one again", 2, boxMenu().size());
+		assertEquals("says it's a new one again", 3, boxMenu().size());
 		assertTrue(boxMenu().contains("Set target Strength"));
+	}
+
+	@Test
+	public void pausingFromTheMenuStopsTheClockUntilTheNextXp() throws Exception
+	{
+		for (CanvasBox box : new CanvasBox[]{CanvasBox.ONE_BOX, CanvasBox.SLIM_BARS})
+		{
+			tracker.pickCanvasBox(box);
+			for (int i = 0; i < 30; i++)
+			{
+				tracker.pass(10_000);
+				tracker.gain(ATTACK, 100);
+			}
+			tracker.pass(1000);
+			hover(5);
+			clickMenu("Pause");
+			assertTrue(row(ATTACK).isPaused());
+			hover(5);
+			assertEquals(Arrays.asList("Set target Attack", "Remove from canvas Attack"), boxMenu());
+			final long before = row(ATTACK).getRateSeconds();
+			for (int i = 0; i < 8; i++)
+			{
+				tracker.pass(60_000);
+			}
+			tracker.gain(ATTACK, 100);
+			tracker.pass(1000);
+			assertFalse(row(ATTACK).isPaused());
+			assertEquals("the 8 minutes didn't count", before, row(ATTACK).getRateSeconds(), 2);
+			hover(5);
+			assertEquals(Arrays.asList("Set target Attack", "Pause Attack", "Remove from canvas Attack"), boxMenu());
+		}
+	}
+
+	/** RuneLite runs this when the option is clicked. */
+	@SuppressWarnings("unchecked")
+	private void clickMenu(String option) throws ReflectiveOperationException
+	{
+		final Field callback = OverlayMenuEntry.class.getDeclaredField("callback");
+		callback.setAccessible(true);
+		((Consumer<MenuEntry>) callback.get(tracker.canvasBoxOverlay.getMenuEntries().stream().filter(e -> e.getOption().equals(option)).findFirst().get())).accept(null);
 	}
 
 	private void hover(int y)
@@ -659,7 +701,7 @@ public class CanvasBoxTest
 		{
 			// 99 days and some hours, or thousands of days
 			final CanvasRow row = new CanvasRow(FISHING, 0, 0, 199_999_999, true, false, false, 0, false, 84_000, 188_888_888,
-				8_888_888, 8_888_888, 888_888, gained, gained == 1 ? 4 : 3_600);
+				8_888_888, 8_888_888, 888_888, 0, gained, gained == 1 ? 4 : 3_600);
 			final PanelComponent box = new PanelComponent();
 			Dimension size = null;
 			for (int frame = 0; frame < 2; frame++)
@@ -709,8 +751,8 @@ public class CanvasBoxTest
 		tracker.gain(FISHING, 4000);
 		tracker.pass(600_000);
 		tracker.gain(FISHING, 1000);
-		// 5,000 XP in 10 minutes, with 466,794 left and 2 actions done
-		final String[] texts = {"15h 33m", "+5000 XP", "30K/hr", "466.7K left", "127 acts", "12 acts/hr", "2 done", ""};
+		// 1,000 XP in 10 minutes, as the first drop only starts the clock, with 466,794 left and 2 actions done
+		final String[] texts = {"3d 5h", "+5000 XP", "6000/hr", "466.7K left", "127 acts", "6 acts/hr", "2 done", ""};
 		assertEquals(XpPanelLabel.values().length, texts.length);
 		for (CanvasBox box : new CanvasBox[]{CanvasBox.ONE_BOX, CanvasBox.SLIM_BARS})
 		{
@@ -852,9 +894,10 @@ public class CanvasBoxTest
 			final int slayerRate = rates[random.nextInt(rates.length)];
 			rows.add(new CanvasRow(FISHING, reached ? end : xp, Experience.getXpForLevel(level), end, goal, reached, random.nextInt(8) == 0,
 				idles[random.nextInt(idles.length)], random.nextInt(8) == 0, rate, amounts[random.nextInt(amounts.length)],
-				amounts[random.nextInt(amounts.length)], amounts[random.nextInt(amounts.length)], amounts[random.nextInt(3)], rate == 0 ? random.nextInt(2) : rate, rate == 0 ? 88_888 : 3600));
+				// 200M XP is 1.8 million of the shortest laps
+				Math.min(amounts[random.nextInt(amounts.length)], level % 2 == 0 ? 1_800_000 : Integer.MAX_VALUE), amounts[random.nextInt(amounts.length)], amounts[random.nextInt(3)], level % 2 == 0 ? 110.5 : 0, rate == 0 ? random.nextInt(2) : rate, rate == 0 ? 88_888 : 3600));
 			rows.add(new CanvasRow(SLAYER, xp, Experience.getXpForLevel(level), end, false, false, false, 0, false, slayerRate, amounts[random.nextInt(amounts.length)],
-				amounts[random.nextInt(amounts.length)], amounts[random.nextInt(amounts.length)], amounts[random.nextInt(3)], slayerRate == 0 ? random.nextInt(2) : slayerRate, slayerRate == 0 ? 88_888 : 3600));
+				amounts[random.nextInt(amounts.length)], amounts[random.nextInt(amounts.length)], amounts[random.nextInt(3)], 0, slayerRate == 0 ? random.nextInt(2) : slayerRate, slayerRate == 0 ? 88_888 : 3600));
 			for (CanvasBox box : new CanvasBox[]{CanvasBox.ONE_BOX, CanvasBox.SLIM_BARS})
 			{
 				drawn[0] = box;

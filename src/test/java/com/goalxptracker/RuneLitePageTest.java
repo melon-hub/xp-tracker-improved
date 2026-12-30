@@ -93,8 +93,9 @@ public class RuneLitePageTest
 				continue;
 			}
 			numbers++;
+			assertTrue(item.name() + " doesn't say what 0 does", item.name().contains("0 = " + (item.key().equals("skillsToShow") ? "all" : "off")));
 			// Or the name already says it
-			boolean named = item.name().startsWith("Max targets ");
+			boolean named = item.name().contains("Max targets ");
 			assertTrue(item.name() + " has no unit", named != (item.getUnits() != null));
 			String unit = named ? "targets" : Map.of(Units.MINUTES, "minutes").get(item.getUnits().value());
 			assertTrue(item.name() + " has a unit without a word", unit != null);

@@ -19,7 +19,7 @@ public class LevelMarkerPanelBarTest
 	@Test
 	public void leavesTheBarToRuneLiteWhenItsLabelsChange()
 	{
-		assertFalse("ours marks passed levels and has dark text", same(0));
+		assertFalse("ours marks passed levels", same(0));
 		assertTrue("RuneLite adds a label", same(1));
 		assertTrue("RuneLite takes one away", same(-1));
 	}
@@ -28,7 +28,7 @@ public class LevelMarkerPanelBarTest
 	{
 		final LevelMarkerPanelBar ours = new LevelMarkerPanelBar();
 		final ProgressBar theirs = new ProgressBar();
-		ours.setColor(BarColor.of(Skill.ATTACK, BarColor.save(Color.YELLOW), 0));
+		ours.setForeground(BarColor.of(Skill.ATTACK, BarColor.save(Color.YELLOW), 0));
 		theirs.setForeground(ours.getForeground());
 		return draw(ours, labels).equals(draw(theirs, labels));
 	}

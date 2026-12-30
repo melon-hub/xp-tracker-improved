@@ -46,6 +46,22 @@ public class UpstreamTest
 			"c2583b5b2ce4aa0e6dd8ef1b13ff6d3f90d12a739baba51618881ad21837d287", hasher.hash().toString());
 	}
 
+	/** RuneLite 1.13.10's. Courses is a copy, and laps are counted like its session does. */
+	@Test
+	public void agilityLapsAreTheOnesWeCopied() throws Exception
+	{
+		final Hasher hasher = Hashing.sha256().newHasher();
+		for (String name : new String[]{"Courses", "AgilitySession"})
+		{
+			try (InputStream in = XpTrackerPlugin.class.getResourceAsStream("/net/runelite/client/plugins/agility/" + name + ".class"))
+			{
+				hasher.putBytes(ByteStreams.toByteArray(in));
+			}
+		}
+		assertEquals("RuneLite's Agility courses have changed: copy Courses again, look at what changed in AgilitySession and"
+			+ " AgilityPlugin, then put the new hash in this test.", "8495a25a6d96b762fddc506110ffc8cbbc11c40c99134f92bf5f781a4066f335", hasher.hash().toString());
+	}
+
 	@Test
 	public void theLicenceNamesEveryoneTheCopiedFilesDo() throws IOException
 	{

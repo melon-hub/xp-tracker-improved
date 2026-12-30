@@ -6,6 +6,7 @@ import java.awt.Container;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -49,7 +50,8 @@ public class TargetPopupTest
 {
 	private static final int LEVEL_66 = 496_254;
 	private static final int LEVEL_70 = 737_627;
-	private static final int YELLOW = 0xFFECCC48;
+	/** How the bar shows the yellow swatch, #ECCC48: a little darker, to read the white text on it. */
+	private static final int YELLOW = 0xFFC9AD3D;
 
 	private final ReplicaTracker tracker = new ReplicaTracker();
 
@@ -321,91 +323,76 @@ public class TargetPopupTest
 		assertTrue("nothing left behind", tracker.configured.isEmpty());
 	}
 
-	/** On light colours the filled part's text is black. The rest of the bar stays exactly the same. */
+	/** A light colour changes nothing about the text: it's white, with nothing missing, in the same places. */
 	@Test
-	public void lightColoursGetDarkText()
+	public void textIsWhiteOnEveryColour()
 	{
 		enterTarget("70");
-		tracker.gain(ATTACK, 150_000);
-		pictures().forEach((where, picture) ->
+		for (int xp : new int[]{LEVEL_66 + 1000, LEVEL_66 + 100_000, LEVEL_70 - 1})
 		{
-			if (where.equals("slim bars"))
+			tracker.setXp(ATTACK, xp);
+			pictures().forEach((where, picture) ->
 			{
-				// Its text is above the bar
-				return;
-			}
-			press(find(tracker.popup(ATTACK), "#3E8CC8"));
-			BufferedImage dark = picture.get();
-			press(find(tracker.popup(ATTACK), "#ECCC48"));
-			BufferedImage light = picture.get();
-			int blue = 0xFF3E8CC8;
-			int whiteOnFilled = 0;
-			int blackOnFilled = 0;
-			int filledUntil = 0;
-			for (int i = 0; i < light.getWidth() * light.getHeight(); i++)
-			{
-				int x = i % light.getWidth();
-				filledUntil = light.getRGB(x, i / light.getWidth()) == YELLOW ? Math.max(filledUntil, x) : filledUntil;
-			}
-			for (int y = 0; y < light.getHeight(); y++)
-			{
-				int start = -1;
-				for (int x = 0; x < light.getWidth(); x++)
+				press(find(tracker.popup(ATTACK), "#3E8CC8"));
+				BufferedImage dark = picture.get();
+				press(find(tracker.popup(ATTACK), "#ECCC48"));
+				BufferedImage light = picture.get();
+				int white = 0;
+				for (int y = 0; y < dark.getHeight(); y++)
 				{
-					if (light.getRGB(x, y) == YELLOW)
+					for (int x = 0; x < dark.getWidth(); x++)
 					{
-						start = start < 0 ? x : start;
+						boolean text = dark.getRGB(x, y) == 0xFFFFFFFF;
+						assertEquals(where + " " + x + "," + y, text, light.getRGB(x, y) == 0xFFFFFFFF);
+						white += text ? 1 : 0;
 					}
 				}
-				for (int x = 0; x < light.getWidth(); x++)
-				{
-					if (start < 0 || x < start || x > filledUntil)
-					{
-						assertEquals(where + " " + x + "," + y, dark.getRGB(x, y), light.getRGB(x, y));
-						continue;
-					}
-					whiteOnFilled += light.getRGB(x, y) == 0xFFFFFFFF ? 1 : 0;
-					blackOnFilled += light.getRGB(x, y) == 0xFF000000 ? 1 : 0;
-				}
-			}
-			assertEquals(where, 0, whiteOnFilled);
-			assertTrue(where + " " + blackOnFilled, blackOnFilled > 20);
-			assertTrue(where, count(dark, blue) > 200);
-		});
+				assertTrue(where + " " + white, white > 40);
+			});
+		}
 	}
 
-	/** The words are where RuneLite puts them, black or white. */
+	/** Each level line is as easy to see as the next, whatever the colour. */
 	@Test
-	public void darkTextIsInTheSamePlace()
+	public void levelLinesStandOutTheSameOnEveryColour()
+	{
+		List<Color> colors = new ArrayList<>();
+		Arrays.stream(Skill.values()).forEach(skill -> colors.add(BarColor.of(skill, null, 0)));
+		TargetPopup.COLORS.forEach(color -> colors.add(BarColor.of(ATTACK, BarColor.save(color), 0)));
+		for (DefaultBarColor preset : DefaultBarColor.values())
+		{
+			for (int i = 0; i <= 100; i++)
+			{
+				colors.add(BarColor.of(ATTACK, preset.name(), i / 100d));
+			}
+		}
+		for (Color empty : new Color[]{BarColor.EMPTY, CanvasBoxOverlay.EMPTY_BAR})
+		{
+			for (Color color : colors)
+			{
+				assertEquals("ahead on " + color, 2.55, BarColor.contrast(BarColor.line(color, empty), empty), 0.06);
+				double passed = BarColor.contrast(BarColor.line(empty, color), color);
+				// On a dark bar even the darkest line stands out less
+				assertTrue("passed on " + color + " " + passed, passed <= 2.61 && passed >= Math.min(2.5, BarColor.contrast(empty, color)));
+			}
+		}
+	}
+
+	/** What you click is what you get. */
+	@Test
+	public void coloursInThePopupMatchTheBar()
 	{
 		enterTarget("70");
-		tracker.setXp(ATTACK, LEVEL_70 - 1);
-		pictures().forEach((where, picture) ->
+		for (Color color : TargetPopup.COLORS)
 		{
-			if (where.equals("slim bars"))
-			{
-				// Its text is above the bar
-				return;
-			}
-			press(find(tracker.popup(ATTACK), "#3E8CC8"));
-			BufferedImage white = picture.get();
-			press(find(tracker.popup(ATTACK), "#ECCC48"));
-			BufferedImage black = picture.get();
-			int compared = 0;
-			for (int y = 0; y < white.getHeight(); y++)
-			{
-				for (int x = 1; x < white.getWidth(); x++)
-				{
-					boolean onBar = black.getRGB(x, y) != white.getRGB(x, y);
-					if (onBar && white.getRGB(x, y) == 0xFFFFFFFF)
-					{
-						assertEquals(where + " " + x + "," + y, 0xFF000000, black.getRGB(x, y));
-						compared++;
-					}
-				}
-			}
-			assertTrue(where + " " + compared, compared > 40);
-		});
+			String name = BarColor.save(color);
+			press(find(tracker.popup(ATTACK), name));
+			Component swatch = find(tracker.popup(ATTACK), name);
+			BufferedImage image = new BufferedImage(18, 18, BufferedImage.TYPE_INT_RGB);
+			swatch.setSize(18, 18);
+			swatch.paint(image.createGraphics());
+			assertEquals(name, bar(tracker).getForeground().getRGB(), image.getRGB(9, 9));
+		}
 	}
 
 	@Test
@@ -425,10 +412,10 @@ public class TargetPopupTest
 			}
 			for (int i = -10; i <= 1010; i++)
 			{
-				BarColor shown = BarColor.of(ATTACK, ((DefaultBarColor) c[0]).name(), i / 1000d);
-				double contrast = BarColor.contrast(shown.getColor(), shown.isDarkText() ? Color.BLACK : Color.WHITE);
-				assertTrue(c[0] + " " + i + " " + contrast, contrast >= 3);
-				assertTrue(c[0] + " " + i, BarColor.contrast(shown.getColor(), BarColor.EMPTY) >= 1.7);
+				Color shown = BarColor.of(ATTACK, ((DefaultBarColor) c[0]).name(), i / 1000d);
+				double contrast = BarColor.contrast(shown, Color.WHITE);
+				assertTrue(c[0] + " " + i + " " + contrast, contrast >= 2.2);
+				assertTrue(c[0] + " " + i, BarColor.contrast(shown, BarColor.EMPTY) >= 1.7);
 			}
 		}
 	}
@@ -448,7 +435,7 @@ public class TargetPopupTest
 			int step = i;
 			pictures().forEach((where, picture) ->
 			{
-				int shown = count(picture.get(), 0xFF000000 | metals[step]);
+				int shown = count(picture.get(), BarColor.of(ATTACK, BarColor.save(new Color(metals[step])), 0).getRGB());
 				assertTrue(where + " " + step + " " + shown, shown > 50);
 			});
 		}
@@ -528,7 +515,7 @@ public class TargetPopupTest
 	{
 		for (String saved : new String[]{null, "", "red", "#12345", "#1234567", "#GGGGGG", "-1", "#ECCC48 "})
 		{
-			assertEquals(saved, new BarColor(SkillColor.ATTACK.getColor(), false), BarColor.of(ATTACK, saved, 0.5));
+			assertEquals(saved, SkillColor.ATTACK.getColor(), BarColor.of(ATTACK, saved, 0.5));
 		}
 	}
 
@@ -537,17 +524,18 @@ public class TargetPopupTest
 	{
 		for (Skill skill : Skill.values())
 		{
-			assertEquals(new BarColor(SkillColor.find(skill).getColor(), false), BarColor.of(skill, null, 0.5));
+			assertEquals(SkillColor.find(skill).getColor(), BarColor.of(skill, null, 0.5));
 		}
 		for (Color swatch : TargetPopup.COLORS)
 		{
-			assertEquals("shows as picked", swatch, BarColor.of(ATTACK, BarColor.save(swatch), 0.5).getColor());
+			boolean light = BarColor.contrast(swatch, Color.WHITE) < 2.2;
+			assertEquals("shows as picked, unless white text can't be read on it", !light, swatch.equals(BarColor.of(ATTACK, BarColor.save(swatch), 0.5)));
 		}
 		for (int rgb = 0; rgb <= 0xFFFFFF; rgb += 0x0F0F0D)
 		{
-			BarColor shown = BarColor.of(ATTACK, BarColor.save(new Color(rgb)), 0.5);
-			assertTrue(shown.toString(), BarColor.contrast(shown.getColor(), BarColor.EMPTY) >= 1.7);
-			assertTrue(shown.toString(), BarColor.contrast(shown.getColor(), shown.isDarkText() ? Color.BLACK : Color.WHITE) >= 3);
+			Color shown = BarColor.of(ATTACK, BarColor.save(new Color(rgb)), 0.5);
+			assertTrue(shown.toString(), BarColor.contrast(shown, BarColor.EMPTY) >= 1.7);
+			assertTrue(shown.toString(), BarColor.contrast(shown, Color.WHITE) >= 2.2);
 		}
 	}
 
@@ -683,12 +671,12 @@ public class TargetPopupTest
 		enterTarget("796,354");
 		press(find(tracker.popup(ATTACK), "Traffic light"));
 		tracker.setXp(ATTACK, LEVEL_66 + 100 + 100_000);
-		pictures().forEach((where, picture) -> assertTrue(where, count(picture.get(), 0xFFF6983C) > 50));
+		pictures().forEach((where, picture) -> assertTrue(where, count(picture.get(), BarColor.of(ATTACK, "TRAFFIC_LIGHT", 0.5).getRGB()) > 50));
 	}
 
-	/** With many levels on the way, dark text still has room between their lines. */
+	/** With many levels on the way, the text still has room between their lines. */
 	@Test
-	public void darkTextIsNotBuriedInLevelLines()
+	public void textIsNotBuriedInLevelLines()
 	{
 		tracker.settings.put("showIntermediateLevels", true);
 		tracker.gain(FISHING, 13_363);
@@ -700,14 +688,16 @@ public class TargetPopupTest
 		pictures().forEach((where, picture) ->
 		{
 			BufferedImage image = picture.get();
+			// Slim bars has no text on its bar, so its lines aren't fainter
 			int empty = (where.equals("one box") || where.equals("slim bars") ? CanvasBoxOverlay.EMPTY_BAR : BarColor.EMPTY).getRGB();
+			int line = where.equals("slim bars") ? empty : BarColor.line(new Color(empty), new Color(YELLOW)).getRGB();
 			int lines = 0;
 			for (int y = 0; y < image.getHeight(); y++)
 			{
 				int last = -100;
 				for (int x = 1; x < image.getWidth() - 1; x++)
 				{
-					if (image.getRGB(x, y) == empty && image.getRGB(x - 1, y) == YELLOW && image.getRGB(x + 1, y) == YELLOW)
+					if (image.getRGB(x, y) == line && image.getRGB(x - 1, y) == YELLOW && image.getRGB(x + 1, y) == YELLOW)
 					{
 						assertTrue(where + " " + last + " " + x, x - last >= 5);
 						last = x;

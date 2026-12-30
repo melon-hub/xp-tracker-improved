@@ -35,6 +35,7 @@ import org.mockito.Mockito;
 public class ReplicaTracker extends Tracker
 {
 	GoalXpTrackerPlugin plugin;
+	private boolean sinceReset;
 
 	ReplicaTracker()
 	{
@@ -45,6 +46,23 @@ public class ReplicaTracker extends Tracker
 		settings.put("xpPanelLabel4", XpPanelLabel.ACTIONS_LEFT.name());
 		settings.put("showIntermediateLevels", false);
 		settings.put("showTrainedSkills", true);
+	}
+
+	/** With XP/hr worked out as RuneLite does, to compare everything else. RecentRateTest checks ours. */
+	static ReplicaTracker sinceReset()
+	{
+		final ReplicaTracker tracker = new ReplicaTracker();
+		tracker.sinceReset = true;
+		return tracker;
+	}
+
+	private static class SinceReset extends XpState
+	{
+		@Override
+		XpStateSingle create(Skill skill, long startXp)
+		{
+			return new XpStateSingle(startXp);
+		}
 	}
 
 	/** As when it's picked on the settings screen. */
@@ -108,7 +126,8 @@ public class ReplicaTracker extends Tracker
 	@Override
 	protected void create(Injector injector)
 	{
-		plugin = injector.getInstance(GoalXpTrackerPlugin.class);
+		plugin = (sinceReset ? injector.createChildInjector(b -> b.bind(XpState.class).to(SinceReset.class)) : injector)
+			.getInstance(GoalXpTrackerPlugin.class);
 	}
 
 	@Override
@@ -338,7 +357,7 @@ public class ReplicaTracker extends Tracker
 	protected String snapshot(Skill skill)
 	{
 		// Without the two numbers RuneLite's doesn't have
-		return plugin.getSkillSnapshot(skill).toString().replaceAll("xpGainedSinceReset=\\d+, secondsSinceReset=\\d+, ", "");
+		return plugin.getSkillSnapshot(skill).toString().replaceAll("rateXp=\\d+, rateSeconds=\\d+, lapXp=[\\d.]+, ", "");
 	}
 
 	@Override

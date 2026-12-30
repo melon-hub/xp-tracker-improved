@@ -566,7 +566,7 @@ public class SettingsPanelTest
 			"prioritizeRecentXpSkills", "Recently trained on top",
 			"hideMaxed", "Don't track level 99 skills",
 			"skillTabOverlayMenuOptions", "Skills tab: Add to canvas");
-		names.forEach((key, name) -> assertTrue(key, find(control(key).getParent(), JLabel.class).stream().anyMatch(l -> name.equals(l.getText()))));
+		names.forEach((key, name) -> assertTrue(key, find(control(key).getParent(), JLabel.class).stream().anyMatch(l -> name.equals(l.getText().replaceAll("<html>|<br>.*", "")))));
 
 		final Map<String, String> choices = Map.of(
 			"TIME_TO_LEVEL", "Time left (TTL)", "XP_GAINED", "XP gained", "XP_HOUR", "XP per hour", "XP_LEFT", "XP left",

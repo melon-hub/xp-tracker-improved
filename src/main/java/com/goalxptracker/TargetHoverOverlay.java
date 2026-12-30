@@ -121,9 +121,8 @@ class TargetHoverOverlay extends Overlay
 		final Rectangle bar = new Rectangle(x + PADDING, y + HEIGHT - PADDING - BAR_HEIGHT, width - PADDING * 2, BAR_HEIGHT);
 		graphics.setColor(BarColor.EMPTY);
 		graphics.fill(bar);
-		final BarColor color = plugin.getBarColor(skill, progress);
 		final int filled = (int) (bar.width * progress);
-		graphics.setColor(color.getColor());
+		graphics.setColor(plugin.getBarColor(skill, progress));
 		graphics.fillRect(bar.x, bar.y, filled, bar.height);
 
 		graphics.setFont(FontManager.getRunescapeSmallFont());
@@ -135,16 +134,6 @@ class TargetHoverOverlay extends Overlay
 		graphics.drawString(percent, percentX + 1, percentY + 1);
 		graphics.setColor(Color.WHITE);
 		graphics.drawString(percent, percentX, percentY);
-		if (color.isDarkText())
-		{
-			final Graphics2D filledPart = (Graphics2D) graphics.create();
-			filledPart.clipRect(bar.x, bar.y, filled, bar.height);
-			filledPart.setColor(color.getColor());
-			filledPart.fill(bar);
-			filledPart.setColor(Color.BLACK);
-			filledPart.drawString(percent, percentX, percentY);
-			filledPart.dispose();
-		}
 		return null;
 	}
 

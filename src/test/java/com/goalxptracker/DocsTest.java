@@ -20,21 +20,22 @@ import javax.swing.AbstractButton;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import net.runelite.api.Skill;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
 import org.junit.Test;
 
 /**
- * That the README, gallery, changelog, issue forms and hovers only name things the plugin has, and leave none out. Whether the
- * pictures are up to date is checked by pictures.py --check.
+ * That the README, guide, gallery, changelog and hovers only name things the plugin has, and that no style or colour is missing from the
+ * README or the bug form. Whether the pictures are up to date is checked by pictures.py --check.
  */
 public class DocsTest
 {
 	private static final Path SOURCE = Paths.get("src/main/java/com/goalxptracker");
 	private static final Path TESTS = Paths.get("src/test/java/com/goalxptracker");
 	private static final Path PICTURES = Paths.get("src/pictures/java/com/goalxptracker");
-	/** "Quoted", 'quoted', **bold** or <b>bold</b>. Bold that ends in a colon is a heading. */
-	private static final Pattern NAMED = Pattern.compile("\"([^\"\n]+)\"|(?<!\\w)'([^'\n]+)'(?!\\w)|\\*\\*([^*\n]+[^*:\n])\\*\\*|<b>([^<]+)</b>");
+	/** "Quoted", 'quoted', *slanted*, **bold** or <b>bold</b>. Bold that ends in a colon is a heading. */
+	private static final Pattern NAMED = Pattern.compile("[\"\u201c]([^\"\u201c\u201d\n]+)[\"\u201d]|(?<!\\w)'([^'\n]+)'(?!\\w)|(?<!\\*)\\*{1,2}([^*\\s][^*\n]*[^*:\n])\\*{1,2}|<(?:b|strong|i|em)>([^<]+)<");
 	private static final Pattern RENAMED = Pattern.compile("\"([^\"\n]+)\" is now \"([^\"\n]+)\"");
 
 	/** Every name in some text that isn't in the plugin. */
@@ -65,10 +66,11 @@ public class DocsTest
 	private static Set<String> namesInPlugin() throws Exception
 	{
 		final Set<String> names = new HashSet<>(Arrays.asList(GoalXpTrackerPlugin.MENUOP_SET_TARGET, GoalXpTrackerPlugin.MENUOP_CHANGE_TARGET,
-			GoalXpTrackerPlugin.MENUOP_CLEAR_TARGET, GoalXpTrackerPlugin.MENUOP_ADD_CANVAS_TRACKER, GoalXpTrackerPlugin.MENUOP_REMOVE_CANVAS_TRACKER));
+			GoalXpTrackerPlugin.MENUOP_CLEAR_TARGET, GoalXpTrackerPlugin.MENUOP_ADD_CANVAS_TRACKER, GoalXpTrackerPlugin.MENUOP_REMOVE_CANVAS_TRACKER, GoalXpTrackerPlugin.MENUOP_PAUSE));
 		for (ConfigItem setting : settings())
 		{
-			names.add(setting.name());
+			// Without the grey line under it
+			names.add(setting.name().replaceAll("<html>|<br>.*", ""));
 		}
 		for (java.lang.reflect.Field field : XpTrackerConfig.class.getFields())
 		{
@@ -82,6 +84,10 @@ public class DocsTest
 			Arrays.stream(choices).map(Enum::toString).forEach(names::add);
 		}
 		addButtons(new SettingsWindow().panel, names);
+		final ReplicaTracker tracker = new ReplicaTracker();
+		tracker.launch().login().pass(1000);
+		tracker.gain(Skill.FISHING, 100);
+		names.addAll(tracker.panelMenuItems(Skill.FISHING));
 		return names;
 	}
 
@@ -132,7 +138,15 @@ public class DocsTest
 		final Set<String> names = namesInPlugin();
 		assertEquals("README.md", List.of(), unknown(read("README.md").replaceAll("<img[^>]*>|<(?:p|td|th|tr) [^>]*>", ""), names));
 		assertEquals("GALLERY.md", List.of(), unknown(read("GALLERY.md"), names));
+		assertEquals("GUIDE.md", List.of(), unknown(read("GUIDE.md").replaceAll("<(?:img|source)[^>]*>", ""), names));
 		assertEquals("CHANGELOG.md", List.of(), unknown(newestChanges(), names));
+		final String pages = read("README.md") + read("GALLERY.md") + read("GUIDE.md") + read(".github/ISSUE_TEMPLATE/bug.yml") + read(".github/ISSUE_TEMPLATE/idea.yml")
+			+ settings().stream().map(ConfigItem::description).collect(Collectors.joining());
+		final Matcher renamed = RENAMED.matcher(read("CHANGELOG.md"));
+		while (renamed.find())
+		{
+			assertFalse("A page still says " + renamed.group(1), pages.contains(renamed.group(1)));
+		}
 		for (ConfigItem setting : settings())
 		{
 			assertEquals("The hover of " + setting.name(), List.of(), unknown(setting.description(), names));
@@ -146,6 +160,7 @@ public class DocsTest
 		assertEquals(List.of(), unknown("Set \"Targets to show\", choose **Add to canvas** or 'One box'. You've **a heading:** <b>One box</b>", names));
 		assertEquals(List.of("Skills to show", "Add to screen", "Two box", "Hide"),
 			unknown("Set \"Skills to show\", choose **Add to screen** or 'Two box' or <b>Hide</b>", names));
+		assertEquals(List.of("Two box", "Hide", "Show"), unknown("\u201cTwo box\u201d, *Hide* and <strong>Show</strong>, 5 * 4 * 3", names));
 		assertEquals(List.of(), unknown("\"Skills to show\" is now \"Targets to show\"", names));
 		assertEquals(List.of("One box (it still has its old name)", "Boxes"), unknown("\"One box\" is now \"Boxes\"", names));
 	}
@@ -170,11 +185,11 @@ public class DocsTest
 	@Test
 	public void pagesLinkToFilesThatExist() throws Exception
 	{
-		final Matcher link = Pattern.compile("(?:src=\"|\\]\\()([^\")\\s]+)").matcher(read("README.md") + read("GALLERY.md"));
+		final Matcher link = Pattern.compile("(?:src(?:set)?=\"|\\]\\()([^\")\\s]+)").matcher(read("README.md") + read("GALLERY.md") + read("GUIDE.md"));
 		final Set<String> linked = new HashSet<>();
 		while (link.find())
 		{
-			if (!link.group(1).startsWith("http"))
+			if (!link.group(1).startsWith("http") && !link.group(1).startsWith("#"))
 			{
 				assertTrue(link.group(1) + " is missing", Files.exists(Paths.get(link.group(1))));
 				linked.add(link.group(1));
@@ -195,9 +210,11 @@ public class DocsTest
 	}
 
 	@Test
-	public void theGallerySaysHowLongReachedShows() throws Exception
+	public void saysHowLongReachedShows() throws Exception
 	{
-		assertTrue(read("GALLERY.md").contains("show it for " + CanvasSkills.REACHED_FOR / 60_000 + " minutes"));
+		final String minutes = CanvasSkills.REACHED_FOR / 60_000 + " minutes";
+		assertTrue(read("GALLERY.md").contains("show it for " + minutes));
+		assertTrue(read("GUIDE.md").contains("in gold for " + minutes));
 	}
 
 	/** The tests start from RuneLite's settings, so pictures drawn with those show something a new player doesn't get. */

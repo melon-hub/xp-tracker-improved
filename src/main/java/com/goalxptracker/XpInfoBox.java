@@ -366,7 +366,7 @@ class XpInfoBox extends JPanel
 
 	void updateBarColor()
 	{
-		progressBar.setColor(xpTrackerPlugin.getBarColor(skill, progress));
+		progressBar.setForeground(xpTrackerPlugin.getBarColor(skill, progress));
 	}
 
 	private void setCompactView(final boolean compact)
@@ -466,9 +466,9 @@ class XpInfoBox extends JPanel
 			else
 			{
 				progressBar.setToolTipText(String.format(
-					PROGRESS_BAR_TOOLTIP,
+					XpPanelLabel.inLaps(PROGRESS_BAR_TOOLTIP, xpSnapshotSingle.getLapXp() > 0),
 					xpSnapshotSingle.getActionsInSession(),
-					xpSnapshotSingle.getActionsPerHour(),
+					xpSnapshotSingle.getActionsPerHour() == Integer.MAX_VALUE ? "N/A" : xpSnapshotSingle.getActionsPerHour(),
 					timeLeft));
 			}
 
@@ -507,7 +507,7 @@ class XpInfoBox extends JPanel
 			return "";
 		}
 
-		String key = panelLabel.getKey() + ": ";
+		String key = panelLabel.getKey(xpSnapshotSingle) + ": ";
 		String value = panelLabel.getValueFunc().apply(xpSnapshotSingle);
 		return htmlLabel(key, value);
 	}

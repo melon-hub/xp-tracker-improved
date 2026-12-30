@@ -24,40 +24,28 @@
  */
 package com.goalxptracker;
 
-import com.google.common.base.Strings;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.FontMetrics;
 import java.awt.Graphics;
-import java.awt.Rectangle;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import javax.swing.JLabel;
-import javax.swing.SwingUtilities;
 import net.runelite.client.ui.components.ProgressBar;
 
 /**
- * RuneLite's side panel progress bar, but levels already passed show as gaps in the filled part, a long time isn't cut
- * off, and text on light colours is black.
+ * RuneLite's side panel progress bar, but its level lines are fainter, levels already passed have one too, and a long
+ * time isn't cut off.
  */
 class LevelMarkerPanelBar extends ProgressBar
 {
 	private List<Integer> markers = Collections.emptyList();
-	private boolean darkText;
 
 	@Override
 	public void setPositions(List<Integer> positions)
 	{
 		markers = positions;
 		super.setPositions(positions);
-	}
-
-	void setColor(BarColor color)
-	{
-		darkText = color.isDarkText();
-		setForeground(color.getColor());
-		repaint();
 	}
 
 	/** RuneLite gives each label a third of the bar, which cuts off a long time such as "23d 23h 59m" in a shrunk row. This lets the middle one take room from the sides. */
@@ -86,25 +74,10 @@ class LevelMarkerPanelBar extends ProgressBar
 	public void paint(Graphics g)
 	{
 		super.paint(g);
-		if (!hasUsualLabels())
+		if (hasUsualLabels() && !markers.isEmpty())
 		{
-			return;
-		}
-		if (darkText)
-		{
-			// Repaint the filled part to cover the white text, before writing it in black.
-			final Graphics filledPart = g.create();
-			filledPart.clipRect(0, 0, filled(), getHeight());
-			filledPart.setColor(getForeground());
-			filledPart.fillRect(0, 0, filled(), getHeight());
-			paintPassedLevels(filledPart);
-			writeDarkText(filledPart);
-			filledPart.dispose();
-		}
-		else if (!markers.isEmpty())
-		{
-			paintPassedLevels(g);
-			// The gaps cover the text, so draw it again
+			paintLevels(g);
+			// The lines cover the text, so draw it again
 			paintComponents(g);
 		}
 	}
@@ -115,45 +88,31 @@ class LevelMarkerPanelBar extends ProgressBar
 		return getComponentCount() == 3 && Arrays.stream(getComponents()).allMatch(label -> label instanceof JLabel);
 	}
 
-	private int filled()
+	/** Paints over RuneLite's lines, which are brighter and can be too close together. */
+	private void paintLevels(Graphics g)
 	{
-		return (int) (getWidth() * (getPercentage() / 100f));
-	}
-
-	private void paintPassedLevels(Graphics g)
-	{
-		g.setColor(getBackground());
+		final int filled = (int) (getWidth() * (getPercentage() / 100f));
+		final Color passed = BarColor.line(getBackground(), getForeground());
+		final Color ahead = BarColor.line(getForeground(), getBackground());
 		int last = 0;
 		for (int marker : markers)
 		{
 			final int x = getWidth() * marker / 100;
-			if (x > 0 && x < filled() && !(darkText && x - last < BarColor.LINE_GAP))
-			{
-				last = x;
-				g.fillRect(x, 0, 1, getHeight());
-			}
-		}
-	}
-
-	/** Writes the labels in the same places, but black and without a shadow, which would smudge it. */
-	private void writeDarkText(Graphics g)
-	{
-		for (Component child : getComponents())
-		{
-			final JLabel label = (JLabel) child;
-			if (!label.isVisible() || Strings.isNullOrEmpty(label.getText()))
+			// Low levels can be so close that they're at the same place
+			if (x == last || x == filled)
 			{
 				continue;
 			}
-			final FontMetrics text = label.getFontMetrics(label.getFont());
-			final Rectangle at = new Rectangle();
-			final String shown = SwingUtilities.layoutCompoundLabel(label, text, label.getText(), null,
-				label.getVerticalAlignment(), label.getHorizontalAlignment(),
-				label.getVerticalTextPosition(), label.getHorizontalTextPosition(),
-				SwingUtilities.calculateInnerArea(label, null), new Rectangle(), at, 0);
-			g.setFont(label.getFont());
-			g.setColor(Color.BLACK);
-			g.drawString(shown, label.getX() + at.x, label.getY() + at.y + text.getAscent());
+			if (x - last >= BarColor.LINE_GAP)
+			{
+				last = x;
+				g.setColor(x < filled ? passed : ahead);
+			}
+			else
+			{
+				g.setColor(x < filled ? getForeground() : getBackground());
+			}
+			g.fillRect(x, 0, 1, getHeight());
 		}
 	}
 }

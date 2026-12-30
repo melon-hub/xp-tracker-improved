@@ -176,7 +176,8 @@ public class SameAsXpTrackerTest
 	/**
 	 * RuneLite's panel as ours should look. The only differences allowed are at the levels between the start and the
 	 * goal, worked out here from XP: the line that RuneLite's leaves out when there's just one level on the way, drawn
-	 * by RuneLite's own bar, and a gap in the filled part at each level passed. A missing one fails too.
+	 * by RuneLite's own bar, a line in the filled part at each level passed, and fainter lines, only where they have
+	 * room. A missing one fails too.
 	 */
 	private static BufferedImage withLevelMarkers(Tracker original, BufferedImage drawn, ReplicaTracker tracker)
 	{
@@ -208,14 +209,24 @@ public class SameAsXpTrackerTest
 			assertTrue("draw ours first, so its bars have a size", bar.getWidth() > 0);
 			Point at = SwingUtilities.convertPoint(bar, 0, 0, tracker.panel());
 			int filled = (int) (bar.getWidth() * (theirs.get(skills.indexOf(skill)).getPercentage() / 100f));
+			int last = 0;
 			for (int position : ((OriginalTracker) original).isMarked(skill) ? levelPositions(snapshot) : Collections.<Integer>emptyList())
 			{
 				int x = bar.getWidth() * position / 100;
-				for (int y = at.y; x > 0 && x < filled && y < at.y + bar.getHeight(); y++)
+				if (x == last || x == filled)
 				{
-					if (expected.getRGB(at.x + x, y) == bar.getForeground().getRGB())
+					continue;
+				}
+				Color behind = x < filled ? bar.getForeground() : bar.getBackground();
+				boolean room = x - last >= BarColor.LINE_GAP;
+				last = room ? x : last;
+				Color line = room ? BarColor.line(x < filled ? bar.getBackground() : bar.getForeground(), behind) : behind;
+				for (int y = at.y; y < at.y + bar.getHeight(); y++)
+				{
+					// Anything else in this column is text
+					if (expected.getRGB(at.x + x, y) == bar.getForeground().getRGB() || expected.getRGB(at.x + x, y) == bar.getBackground().getRGB())
 					{
-						expected.setRGB(at.x + x, y, bar.getBackground().getRGB());
+						expected.setRGB(at.x + x, y, line.getRGB());
 					}
 				}
 			}
@@ -565,12 +576,12 @@ public class SameAsXpTrackerTest
 			+ (drops.length > 6 ? drops.length + "x, first " + drops[0] : Arrays.toString(drops)) + " every " + secondsPerDrop + "s";
 		Tracker original = new OriginalTracker();
 		String originalError = attempt(original, inGame);
-		Tracker replica = new ReplicaTracker();
+		Tracker replica = ReplicaTracker.sinceReset();
 		boolean same = compare(id, input, goalXp == NONE ? "nothing" : "game", original, replica,
 			originalError, attempt(replica, inGame), draw, false);
 		if (goalXp > startXp && goalXp <= Experience.MAX_SKILL_XP)
 		{
-			Tracker targeted = new ReplicaTracker();
+			Tracker targeted = ReplicaTracker.sinceReset();
 			String error = attempt(targeted, t ->
 			{
 				setUp.on(t);
@@ -597,7 +608,7 @@ public class SameAsXpTrackerTest
 		{
 			for (boolean loggedIn : new boolean[]{true, false})
 			{
-				Tracker[] both = {new OriginalTracker(), new ReplicaTracker()};
+				Tracker[] both = {new OriginalTracker(), ReplicaTracker.sinceReset()};
 				for (Tracker t : both)
 				{
 					FakeClock.set(t.clock);
@@ -637,7 +648,7 @@ public class SameAsXpTrackerTest
 		Object[][] cases = {{66, 70, 69, true}, {1, 99, 50, true}, {95, 99, 97, true}, {99, 126, 104, true}, {98, 99, 98, false}, {104, 105, 104, false}};
 		for (Object[] c : cases)
 		{
-			Tracker[] both = {new OriginalTracker(), new ReplicaTracker()};
+			Tracker[] both = {new OriginalTracker(), ReplicaTracker.sinceReset()};
 			int start = Experience.getXpForLevel((Integer) c[0]);
 			int now = Experience.getXpForLevel((Integer) c[2]);
 			for (Tracker t : both)
@@ -776,7 +787,7 @@ public class SameAsXpTrackerTest
 		for (Skill skill : Skill.values())
 		{
 			Tracker original = new OriginalTracker();
-			Tracker replica = new ReplicaTracker();
+			Tracker replica = ReplicaTracker.sinceReset();
 			String[] errors = new String[2];
 			for (Tracker t : new Tracker[]{original, replica})
 			{

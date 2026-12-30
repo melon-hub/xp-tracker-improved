@@ -66,6 +66,7 @@ public class Pictures
 		pictures.targets();
 		pictures.presets();
 		pictures.settings();
+		new GuidePictures(pictures).draw();
 		System.exit(0);
 	}
 
@@ -158,13 +159,13 @@ public class Pictures
 		});
 	}
 
-	private interface Drawing
+	interface Drawing
 	{
 		Dimension draw(Graphics2D graphics);
 	}
 
 	/** Just as big as what's drawn, with a margin. */
-	private static BufferedImage picture(Drawing drawing)
+	static BufferedImage picture(Drawing drawing)
 	{
 		Dimension size = new Dimension(300, 300);
 		BufferedImage image = null;
@@ -250,7 +251,7 @@ public class Pictures
 					final LevelMarkerPanelBar drawn = new LevelMarkerPanelBar();
 					drawn.setMaximumValue(100);
 					drawn.setBackground(BarColor.EMPTY);
-					drawn.setColor(BarColor.of(Skill.STRENGTH, preset.name(), percent / 100d));
+					drawn.setForeground(BarColor.of(Skill.STRENGTH, preset.name(), percent / 100d));
 					drawn.setValue(percent);
 					drawn.setLeftLabel("Lvl. 77");
 					drawn.setCenterLabel(percent + ".00%");
@@ -325,7 +326,7 @@ public class Pictures
 		return image.getSubimage(0, top, image.getWidth(), bottom - top);
 	}
 
-	private static BufferedImage window(SettingsWindow window) throws Exception
+	static BufferedImage window(SettingsWindow window) throws Exception
 	{
 		// Let the changes that were queued finish: the event, the row, then the tooltip
 		for (int i = 0; i < 3; i++)
@@ -354,7 +355,7 @@ public class Pictures
 		return image[0];
 	}
 
-	private static void layOut(Container container)
+	static void layOut(Container container)
 	{
 		container.doLayout();
 		for (Component child : container.getComponents())
@@ -366,7 +367,7 @@ public class Pictures
 		}
 	}
 
-	private static Component find(Container parent, String name)
+	static Component find(Container parent, String name)
 	{
 		for (Component child : parent.getComponents())
 		{
@@ -420,18 +421,23 @@ public class Pictures
 	}
 
 	/** Whole pixels, so the game's small letters stay sharp. */
-	private static BufferedImage zoom(BufferedImage image, int width, int height)
+	private static BufferedImage zoom(BufferedImage image, int width, int height, int by)
 	{
-		final BufferedImage zoomed = blank(width * ZOOM, height * ZOOM);
+		final BufferedImage zoomed = blank(width * by, height * by);
 		final Graphics2D graphics = zoomed.createGraphics();
-		graphics.drawImage(image, 0, 0, image.getWidth() * ZOOM, image.getHeight() * ZOOM, null);
+		graphics.drawImage(image, 0, 0, image.getWidth() * by, image.getHeight() * by, null);
 		graphics.dispose();
 		return zoomed;
 	}
 
-	private void save(String name, BufferedImage image) throws Exception
+	void save(String name, BufferedImage image) throws Exception
 	{
-		ImageIO.write(zoom(image, image.getWidth(), image.getHeight()), "png", new File(folder, name + ".png"));
+		save(name, image, ZOOM);
+	}
+
+	void save(String name, BufferedImage image, int zoom) throws Exception
+	{
+		ImageIO.write(zoom(image, image.getWidth(), image.getHeight(), zoom), "png", new File(folder, name + ".png"));
 	}
 
 	private void gif(String name, int width, int height, List<BufferedImage> frames) throws Exception
@@ -451,7 +457,7 @@ public class Pictures
 				}
 				final BufferedImage placed = blank(width, height);
 				placed.getGraphics().drawImage(frame, (width - frame.getWidth()) / 2, 0, null);
-				final BufferedImage zoomed = zoom(placed, width, height);
+				final BufferedImage zoomed = zoom(placed, width, height, ZOOM);
 				final IIOMetadata data = writer.getDefaultImageMetadata(new ImageTypeSpecifier(zoomed), null);
 				final String format = data.getNativeMetadataFormatName();
 				final IIOMetadataNode root = (IIOMetadataNode) data.getAsTree(format);

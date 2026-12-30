@@ -28,6 +28,7 @@ package com.goalxptracker;
 import com.google.common.annotations.VisibleForTesting;
 import static com.google.common.base.MoreObjects.firstNonNull;
 import com.google.inject.Provides;
+import java.awt.Color;
 import java.awt.Component;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
@@ -52,13 +53,16 @@ import net.runelite.api.MenuAction;
 import net.runelite.api.Skill;
 import net.runelite.api.WorldType;
 import net.runelite.api.annotations.Varp;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.events.MenuOpened;
 import net.runelite.api.events.StatChanged;
+import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.VarPlayerID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.WidgetUtil;
 import net.runelite.client.Notifier;
 import net.runelite.client.callback.ClientThread;
@@ -109,6 +113,7 @@ public class GoalXpTrackerPlugin extends Plugin
 	private static final int STARTS_AFTER_MINUTES = 3;
 	/** A skill added to the game later has no in-game goal here until its varp is listed. */
 	private static final int NO_VARP = -1;
+	static final String MENUOP_PAUSE = "Pause";
 	static final String MENUOP_ADD_CANVAS_TRACKER = "Add to canvas";
 	static final String MENUOP_REMOVE_CANVAS_TRACKER = "Remove from canvas";
 	// Used while RuneLite's own XP Tracker adds the two options above as well.
@@ -821,6 +826,10 @@ public class GoalXpTrackerPlugin extends Plugin
 			&& canvasSkills.isStarting(skill, (xpTrackerConfig.idleAfter() > 0 ? xpTrackerConfig.idleAfter() : STARTS_AFTER_MINUTES) * 60_000L);
 		if (updateResult == XpUpdateResult.UPDATED)
 		{
+			if (skill == Skill.AGILITY)
+			{
+				updateLaps();
+			}
 			canvasSkills.gained(skill, canvasBox != CanvasBox.CLASSIC);
 			if (reached != null)
 			{
@@ -844,6 +853,40 @@ public class GoalXpTrackerPlugin extends Plugin
 		// Also update the total experience
 		xpState.updateOverall(client.getOverallExperience());
 		xpPanel.updateTotal(xpState.getTotalSnapshot());
+	}
+
+	/** Finds the end of a lap like RuneLite's Agility plugin does. */
+	private void updateLaps()
+	{
+		final WorldPoint player = client.getLocalPlayer().getWorldLocation();
+		final Courses course = Courses.getCourse(player.getRegionID());
+		final XpStateSingle agility = xpState.getSkill(Skill.AGILITY);
+		if (course != null && Arrays.asList(course.getCourseEndWorldPoints()).contains(player))
+		{
+			agility.finishLap(course, client);
+		}
+		else if (agility.getLaps() != null && agility.getLaps().isAway(player))
+		{
+			agility.setLaps(null);
+		}
+	}
+
+	/** The Colossal Wyrm courses count their obstacles, so there the end isn't a place. */
+	@Subscribe
+	public void onVarbitChanged(VarbitChanged event)
+	{
+		if (initializeTracker > 0 || event.getValue() != 6)
+		{
+			return;
+		}
+		if (event.getVarbitId() == VarbitID.VARLAMORE_WYRM_AGILITY_ADVANCED_PROGRESS)
+		{
+			xpState.getSkill(Skill.AGILITY).finishLap(Courses.COLOSSAL_WYRM_ADVANCED, client);
+		}
+		else if (event.getVarbitId() == VarbitID.VARLAMORE_WYRM_AGILITY_BASIC_PROGRESS)
+		{
+			xpState.getSkill(Skill.AGILITY).finishLap(Courses.COLOSSAL_WYRM_BASIC, client);
+		}
 	}
 
 	@Subscribe
@@ -1261,7 +1304,7 @@ public class GoalXpTrackerPlugin extends Plugin
 	/**
 	 * @param progress how far to the goal, from 0 to 1
 	 */
-	BarColor getBarColor(Skill skill, double progress)
+	Color getBarColor(Skill skill, double progress)
 	{
 		return BarColor.of(skill, getPickedBarColor(skill), progress);
 	}
@@ -1307,7 +1350,7 @@ public class GoalXpTrackerPlugin extends Plugin
 
 	void openBarColorPicker(Skill skill, Component near)
 	{
-		barColorPicker = colorPickerManager.create(near, getBarColor(skill, 0).getColor(), skill.getName() + " bar colour", true);
+		barColorPicker = colorPickerManager.create(near, getBarColor(skill, 0), skill.getName() + " bar colour", true);
 		final long profile = configManager.getProfile().getId();
 		barColorPicker.setOnColorChange(color ->
 		{

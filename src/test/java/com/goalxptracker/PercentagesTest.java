@@ -24,7 +24,7 @@ public class PercentagesTest
 {
 	private static ReplicaTracker loggedIn(int xp) throws Exception
 	{
-		final ReplicaTracker tracker = new ReplicaTracker();
+		final ReplicaTracker tracker = ReplicaTracker.sinceReset();
 		tracker.xp.put(ATTACK, xp);
 		tracker.launch().login().pass(1000);
 		return tracker;
@@ -114,13 +114,12 @@ public class PercentagesTest
 				assertEquals(what, 1, expected.size());
 				assertEquals(what, expected, percentages(tracker));
 				tracker.plugin.saveBarColor(ATTACK, BarColor.save(Color.YELLOW));
-				assertTrue(tracker.plugin.getBarColor(ATTACK, 0).isDarkText());
-				assertEquals(what + ", dark text", expected, percentages(tracker));
+				assertEquals(what + ", light bar", expected, percentages(tracker));
 			}
 		}
 	}
 
-	/** Each different percentage on the canvas. With dark text it's written more than once, and all have to agree. */
+	/** Each different percentage on the canvas. With level lines it's written more than once, and all have to agree. */
 	private static Set<String> percentages(Tracker tracker)
 	{
 		return tracker.canvasWords().stream().filter(word -> word.endsWith("%")).collect(Collectors.toSet());

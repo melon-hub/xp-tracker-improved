@@ -598,14 +598,14 @@ public class TargetTest
 				if (with.getRGB(x, y) != without.getRGB(x, y))
 				{
 					changed.add(x);
-					assertEquals(SkillColor.ATTACK.getColor().getRGB(), with.getRGB(x, y));
+					assertEquals(BarColor.line(SkillColor.ATTACK.getColor(), BarColor.EMPTY).getRGB(), with.getRGB(x, y));
 				}
 			}
 		}
 		assertEquals(expected, new ArrayList<>(changed));
 	}
 
-	/** 95 to 99 at about 46%: 96 and 97 are passed and 98 isn't, and all three show on both bars. */
+	/** 95 to 99 at about 48%: 96 and 97 are passed and 98 isn't, and all three show on both bars. */
 	@Test
 	public void passedLevelsStayMarked() throws Exception
 	{
@@ -616,9 +616,11 @@ public class TargetTest
 		t.settings.put("showIntermediateLevels", true);
 		t.launch().login().pass(1000);
 		t.typeTarget(FISHING, "99");
-		t.setXp(FISHING, l95 + (int) ((l99 - l95) * 0.46));
+		t.setXp(FISHING, l95 + (int) ((l99 - l95) * 0.48));
 		int skill = SkillColor.FISHING.getColor().getRGB();
 		int background = new Color(61, 56, 49).getRGB();
+		int passed = BarColor.line(new Color(background), new Color(skill)).getRGB();
+		int ahead = BarColor.line(new Color(skill), new Color(background)).getRGB();
 		for (BufferedImage drawn : new BufferedImage[]{t.drawCanvas(), t.drawPanel()})
 		{
 			// The bar's top row, above the text
@@ -634,12 +636,9 @@ public class TargetTest
 			{
 				int percent = (int) (100.0 * (Experience.getXpForLevel(level) - l95) / (l99 - l95));
 				int x = left + width * percent / 100;
-				assertEquals(level + " is marked", level == 98 ? skill : background, (int) row.get(x));
+				assertEquals(level + " is marked", level == 98 ? ahead : passed, (int) row.get(x));
 				assertEquals("left of " + level, level == 98 ? background : skill, (int) row.get(x - 1));
-				if (level != 97)
-				{
-					assertEquals("right of " + level, level == 98 ? background : skill, (int) row.get(x + 1));
-				}
+				assertEquals("right of " + level, level == 98 ? background : skill, (int) row.get(x + 1));
 			}
 		}
 	}

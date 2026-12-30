@@ -44,12 +44,14 @@ import java.util.stream.Collectors;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 import net.runelite.api.Client;
+import net.runelite.api.Experience;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.Player;
 import net.runelite.api.Point;
 import net.runelite.api.Skill;
 import net.runelite.api.WorldType;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuEntryAdded;
@@ -222,10 +224,14 @@ public abstract class Tracker
 		}
 	}
 
+	/** Where the player stands. */
+	public WorldPoint location = new WorldPoint(3222, 3218, 0);
+	public final Map<Integer, Integer> varbits = new HashMap<>();
+
 	private Player player()
 	{
 		return (Player) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{Player.class},
-			(p, m, a) -> m.getName().equals("getName") ? "Player " + account : null);
+			(p, m, a) -> m.getName().equals("getName") ? "Player " + account : m.getName().equals("getWorldLocation") ? location : null);
 	}
 
 	public void configChanged(String key, String value)
@@ -266,6 +272,10 @@ public abstract class Tracker
 				return worldType;
 			case "getAccountHash":
 				return account;
+			case "getVarbitValue":
+				return varbits.getOrDefault((Integer) args[0], 0);
+			case "getRealSkillLevel":
+				return Experience.getLevelForXp(xp.get((Skill) args[0]));
 			case "getLocalPlayer":
 				return player();
 			case "createMenuEntry":

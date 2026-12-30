@@ -310,8 +310,8 @@ class SettingsPreview
 	{
 		final List<CanvasRow> rows = new ArrayList<>();
 		rows.add(CanvasRow.of(SKILL, fishing, true, null, false, 0, false));
-		rows.add(new CanvasRow(Skill.STRENGTH, 1_160_000, 1_096_278, 1_210_421, false, false, false, 0, false, 8_700, 24_000, 4_200, 2_000, 727, 8_700, 3_600));
-		rows.add(new CanvasRow(Skill.AGILITY, 520_000, 496_254, 547_953, false, false, false, 0, false, 8_700, 24_000, 2_330, 2_000, 727, 8_700, 3_600));
+		rows.add(new CanvasRow(Skill.STRENGTH, 1_160_000, 1_096_278, 1_210_421, false, false, false, 0, false, 8_700, 24_000, 4_200, 2_000, 727, 0, 8_700, 3_600));
+		rows.add(new CanvasRow(Skill.AGILITY, 520_000, 496_254, 547_953, false, false, false, 0, false, 8_700, 24_000, 2_330, 2_000, 727, 0, 8_700, 3_600));
 		return rows;
 	}
 

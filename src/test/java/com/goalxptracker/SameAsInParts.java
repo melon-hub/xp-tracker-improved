@@ -194,7 +194,7 @@ public abstract class SameAsInParts
 			forgetTrackers();
 			Random random = new Random(session);
 			Tracker original = new OriginalTracker();
-			Tracker replica = new ReplicaTracker();
+			Tracker replica = ReplicaTracker.sinceReset();
 			for (Tracker t : new Tracker[]{original, replica})
 			{
 				t.xp.put(Skill.ATTACK, 533146);
@@ -245,7 +245,7 @@ public abstract class SameAsInParts
 			forgetTrackers();
 			Random random = new Random(1000 + session);
 			Tracker original = new OriginalTracker();
-			Tracker replica = new ReplicaTracker();
+			Tracker replica = ReplicaTracker.sinceReset();
 			for (Tracker t : new Tracker[]{original, replica})
 			{
 				t.xp.put(Skill.ATTACK, 533146);

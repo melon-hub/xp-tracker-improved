@@ -35,8 +35,9 @@ import net.runelite.client.config.Units;
 @ConfigGroup(GoalXpTrackerPlugin.CONFIG_GROUP)
 public interface XpTrackerConfig extends Config
 {
-	String ACTIONS_HINT = "Actions stay blank for Attack, Strength, Defence, Ranged and Hitpoints.";
-	String CANVAS_ACTIONS_HINT = "In One box and Slim bars, actions stay blank for Attack, Strength, Defence, Ranged and Hitpoints.";
+	String ACTIONS_HINT = "Actions stay blank for Attack, Strength, Defence, Ranged and Hitpoints.<br>On an Agility course, you'll see laps instead.";
+	String CANVAS_ACTIONS_HINT = "In One box and Slim bars, actions stay blank for Attack, Strength, Defence, Ranged and Hitpoints."
+		+ "<br>On an Agility course, you'll see laps instead.";
 
 	@ConfigSection(
 		name = "Canvas",
@@ -83,9 +84,10 @@ public interface XpTrackerConfig extends Config
 		position = 0,
 		keyName = "canvasBox",
 		name = "Box style",
-		description = "One box puts all your skills together, with a full bar for the target you're training. Without one, the skill you're training gets it."
-			+ "<br>Slim bars gives each skill its own thin bar."
-			+ "<br>Classic looks like RuneLite's original, with a box for each skill you add or set a target for.",
+		description = "How your skills look on the canvas."
+			+ "<br>One box: all together, with a full bar for the target you're training."
+			+ "<br>Slim bars: a thin bar for each skill."
+			+ "<br>Classic: RuneLite's original, a box for each skill.",
 		section = gameScreenSection
 	)
 	default CanvasBox canvasBox()
@@ -96,9 +98,9 @@ public interface XpTrackerConfig extends Config
 	@ConfigItem(
 		position = 1,
 		keyName = "skillsToShow",
-		name = "Max targets shown",
-		description = "The most targets One box and Slim bars show at once. 0 shows them all."
-			+ "<br>If there are more, you'll see the ones you're training. Skills you added yourself always show too."
+		name = "<html>Max targets shown<br><font color=#a5a5a5>0 = all</font>",
+		description = "The most targets One box and Slim bars show at once."
+			+ "<br>The ones you're training come first. Skills you added yourself always show too."
 			+ "<br>With \"Show any skill you train\" on, those skills count as well.",
 		section = gameScreenSection
 	)
@@ -173,8 +175,8 @@ public interface XpTrackerConfig extends Config
 		position = 7,
 		keyName = "notifyTarget",
 		name = "Notify at target",
-		description = "By default, RuneLite only notifies you while you're in another window."
-			+ "<br>To change that or the sound, tick this and click the cog next to it on RuneLite's settings page.",
+		description = "Sends a RuneLite notification when you reach a target."
+			+ "<br>By default you only get it while you're in another window. To change that or the sound, click the cog next to it on RuneLite's settings page.",
 		section = gameScreenSection
 	)
 	default Notification notifyTarget()
@@ -285,7 +287,7 @@ public interface XpTrackerConfig extends Config
 		position = 12,
 		keyName = "logoutPausing",
 		name = "Pause on logout",
-		description = "With this off, the time you're logged out counts towards your XP/hr.",
+		description = "Stops the clock while you're logged out, so your XP/hr doesn't drop.",
 		section = pausingSection
 	)
 	default boolean pauseOnLogout()
@@ -296,8 +298,8 @@ public interface XpTrackerConfig extends Config
 	@ConfigItem(
 		position = 13,
 		keyName = "pauseSkillAfter",
-		name = "Pause if idle for",
-		description = "Pauses a skill after this many minutes without XP. 0 turns this off.",
+		name = "<html>Pause if idle for<br><font color=#a5a5a5>0 = off</font>",
+		description = "Pauses a skill after this many minutes without XP.",
 		section = pausingSection
 	)
 	@Units(Units.MINUTES)
@@ -309,8 +311,8 @@ public interface XpTrackerConfig extends Config
 	@ConfigItem(
 		position = 14,
 		keyName = "resetSkillRateAfter",
-		name = "Reset XP/hr if idle",
-		description = "Starts a skill's XP/hr again after this many minutes without XP. Time logged out counts too. 0 turns this off.",
+		name = "<html>Reset XP/hr if idle<br><font color=#a5a5a5>0 = off</font>",
+		description = "Starts a skill's XP/hr again after this many minutes without XP, including time logged out.",
 		section = pausingSection
 	)
 	@Units(Units.MINUTES)
@@ -322,9 +324,8 @@ public interface XpTrackerConfig extends Config
 	@ConfigItem(
 		position = 15,
 		keyName = "idleAfter",
-		name = "Show as idle after",
-		description = "Greys out a skill in One box and Slim bars and moves it down after this many minutes without XP. 0 turns this off."
-			+ "<br>Its time keeps running. To stop that too, use Pause if idle for.",
+		name = "<html>Show as idle after<br><font color=#a5a5a5>0 = off</font>",
+		description = "Turns a skill grey and moves it down when you haven't gained XP for this many minutes. Only in One box and Slim bars.",
 		section = pausingSection
 	)
 	@Units(Units.MINUTES)

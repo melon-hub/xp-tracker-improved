@@ -16,6 +16,10 @@
 
 To keep this easy, put new code in a file of its own. Change RuneLite's files as little as you can, and don't tidy them.
 
+**Agility laps** come from RuneLite's Agility plugin. `Courses` is its file, and `AgilityLaps` counts like its `AgilitySession`. `UpstreamTest` fails when either changes, such as for a new course: copy `Courses` again and put the new hash in the test.
+
+**XP/hr and time left** aren't RuneLite's. `RecentRate` works them out, and `XpState.create` picks which skills use it. The comparison tests turn it off to compare the rest, so look at `RecentRateTest` when you change it.
+
 **A new skill** works without an update, except for the goal set in game. Add it to the two lists at `startGoalVarpForSkill` and `endGoalVarpForSkill`, as RuneLite does.
 
 ## Before a release
@@ -31,7 +35,7 @@ Players have these saved. Rename one and they lose a setting, a target or their 
 - The plugin class, `GoalXpTrackerPlugin`. RuneLite saves whether the plugin is on under it.
 - The settings group, `goal-xp-tracker`, and every `keyName` in `XpTrackerConfig`.
 - The choices in `CanvasBox`, `XpPanelLabel`, `XpProgressBarLabel` and `DefaultBarColor`, as they're written in the code. What players read can change.
-- `target_`, `barColor_` and `canvas_` with the skill's name after it, `state`, and how each is written.
+- `target_`, `barColor_` and `canvas_` with the skill's name after it, `state`, and how each is written. In `state`, `r` is what `RecentRate` goes by: seven numbers for each minute of training.
 - The canvas boxes' names, `GoalXpCanvasBox` and `GoalXpInfoBoxOverlay` with the skill's name after it. RuneLite saves where they were dragged to under them.
 
 The name players see, "XP Tracker Improved", isn't one of these.

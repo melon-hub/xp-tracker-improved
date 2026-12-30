@@ -89,7 +89,7 @@ class XpInfoBoxOverlay extends OverlayPanel
 
 		final XpSnapshotSingle snapshot = getSnapshot();
 
-		final String leftStr = config.canvasStat1().getKey();
+		final String leftStr = config.canvasStat1().getKey(snapshot);
 		final String rightNum = config.canvasStat1().getValueFunc().apply(snapshot);
 
 		final LineComponent xpLine = LineComponent.builder()
@@ -97,7 +97,7 @@ class XpInfoBoxOverlay extends OverlayPanel
 			.right(rightNum)
 			.build();
 
-		final String bottomLeftStr = config.canvasStat2().getKey();
+		final String bottomLeftStr = config.canvasStat2().getKey(snapshot);
 		final String bottomRightNum = config.canvasStat2().getValueFunc().apply(snapshot);
 
 		final LineComponent xpLineBottom = LineComponent.builder()

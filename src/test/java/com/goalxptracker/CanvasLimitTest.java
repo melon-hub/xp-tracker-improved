@@ -256,7 +256,7 @@ public class CanvasLimitTest
 				tracker.mouse = new net.runelite.api.Point(20, y);
 				box().onMouseOver();
 				final Skill now = box().rowAt(y).getSkill();
-				assertEquals(3, box().getMenuEntries().size());
+				assertEquals(box().rowAt(y).isPaused() ? 3 : 4, box().getMenuEntries().size());
 				assertTrue(box().getMenuEntries().stream().allMatch(e -> e.getOption().equals("Configure") || e.getTarget().equals(now.getName())));
 			}
 			assertEquals(some, new java.util.ArrayList<>(under));
