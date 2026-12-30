@@ -8,13 +8,14 @@ I made this because I find setting goals in game convoluted. I just wanted to ri
 
 It also adds:
 
-- Two new canvas styles, One box and Slim bars, so you can see all the skills you're training together
+- Two new canvas styles, One box and Slim bars, so you can see several skills together
 - Your current level on the canvas, with markers for the levels on the way to your target
 - Your own bar colour for each skill, or a preset that changes as the bar fills
 - A notification when you reach your target, if you want one
 - A live preview in the settings, so you can see your changes as you make them
 
 <p align="center"><img src="images/gallery/hover.png" alt="Training Strength to 80"></p>
+<p align="center"><sub>Strength has a target here. Hitpoints and Slayer were added with <b>Add to canvas</b></sub></p>
 
 <table>
 <tr valign="top">
@@ -59,7 +60,7 @@ Right-click any skill in the skills tab, choose **Set target** and enter a level
 
 In the Settings tab, choose One box, Slim bars or Classic, which is the original RuneLite canvas you already know. Hover over any skill to see more of its stats.
 
-With One box and Slim bars, skills show up by themselves when you train them. If you don't want to see one, hold Shift, right-click it and choose **Remove from canvas**.
+The canvas shows the skills you set a target for. They're there as soon as you log in. To see any other skill, right-click it in the skills tab and choose **Add to canvas**. If you don't want to see one, choose **Remove from canvas**. With One box and Slim bars, you can also turn on "Show any skill you train" in the Settings tab, or set "Max targets shown" to 1 to only see the target you're training.
 
 ## Colours and notifications
 
@@ -72,7 +73,7 @@ If you'd like a notification when you reach your target, turn it on in the Setti
 
 ## Using it with RuneLite's XP Tracker
 
-Keep the original XP Tracker on, because XP Globes and some skilling plugins need it to work. If you see the canvas option twice when you right-click a skill, turn off "Add skill tab canvas menu option" in the original's settings.
+Keep the original XP Tracker on, because XP Globes and some skilling plugins need it to work.
 
 This plugin doesn't send your data anywhere.
 

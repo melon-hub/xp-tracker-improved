@@ -1,5 +1,7 @@
 # Gallery
 
+With One box and Slim bars, you'll see the skills without a target once you add them to the canvas or turn on "Show any skill you train" in the settings. Classic only shows the ones you add or set a target for.
+
 ## Training
 
 ![Training with and without a target](images/gallery/states/training.png)

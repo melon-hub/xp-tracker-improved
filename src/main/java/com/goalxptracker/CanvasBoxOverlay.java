@@ -36,6 +36,8 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.Getter;
 import net.runelite.api.Client;
@@ -86,6 +88,8 @@ class CanvasBoxOverlay extends Overlay
 	private static final int SLIM_GAP = 9;
 
 	private static final int DETAILS_WIDTH = 150;
+	/** Skills with XP within this many milliseconds of each other are being trained together. */
+	private static final int TRAINED_TOGETHER = 60_000;
 
 	private final GoalXpTrackerPlugin plugin;
 	private final XpTrackerConfig config;
@@ -97,6 +101,8 @@ class CanvasBoxOverlay extends Overlay
 	private List<CanvasRow> drawn = new ArrayList<>();
 	private final List<Integer> bottoms = new ArrayList<>();
 	private final PanelComponent details = new PanelComponent();
+	/** The skills One box last gave the full bar. */
+	private Set<Skill> fullBars = Set.of();
 	private Skill menuSkill;
 	private String menuSetTarget;
 	/** Where the top skill's two stats are, so the settings preview can make them clickable. An empty stat has no width. */
@@ -158,16 +164,11 @@ class CanvasBoxOverlay extends Overlay
 
 	private Dimension drawOneBox(Graphics2D graphics)
 	{
-		// With no goals, the first skill gets the full bar. Hitpoints only gets it when it's the only skill being trained, because it gains XP alongside other combat skills.
-		final CanvasRow first = drawn.get(0);
-		final CanvasRow lead = drawn.stream().anyMatch(CanvasRow::isGoal) ? null
-			: drawn.stream().filter(r -> r.getSkill() != Skill.HITPOINTS && r.isResting() == first.isResting()
-				&& plugin.isTraining(r) == plugin.isTraining(first)).findFirst().orElse(first);
-
+		final Set<Skill> full = pickFullBars();
 		int y = BOX_PADDING;
 		for (CanvasRow row : drawn)
 		{
-			y += row.isGoal() || row == lead ? FULL_HEIGHT : SMALL_HEIGHT;
+			y += full.contains(row.getSkill()) ? FULL_HEIGHT : SMALL_HEIGHT;
 			bottoms.add(y);
 		}
 		final Dimension size = new Dimension(BOX_WIDTH + 2 * afterStat, y + 1);
@@ -177,7 +178,7 @@ class CanvasBoxOverlay extends Overlay
 		for (int i = 0; i < drawn.size(); i++)
 		{
 			final CanvasRow row = drawn.get(i);
-			if (row.isGoal() || row == lead)
+			if (full.contains(row.getSkill()))
 			{
 				drawFull(graphics, row, y);
 			}
@@ -188,6 +189,36 @@ class CanvasBoxOverlay extends Overlay
 			y = bottoms.get(i);
 		}
 		return size;
+	}
+
+	/**
+	 * Which skills get the full bar: the goals trained last, or else one skill. It goes by the newest XP and not by the time
+	 * since then, so the box keeps its size when training stops.
+	 */
+	private Set<Skill> pickFullBars()
+	{
+		final List<CanvasRow> trained = drawn.stream().filter(row -> !row.isPaused() && !row.isWaiting() && row.getXpGained() > 0).collect(Collectors.toList());
+		if (!trained.isEmpty())
+		{
+			final long newest = trained.stream().mapToLong(this::getIdle).min().getAsLong();
+			trained.removeIf(row -> !row.isReached() && getIdle(row) - newest > TRAINED_TOGETHER);
+			fullBars = trained.stream().filter(CanvasRow::isGoal).map(CanvasRow::getSkill).collect(Collectors.toSet());
+			if (fullBars.isEmpty())
+			{
+				// Hitpoints only gets it when it's the only skill being trained, because it gains XP alongside other combat skills.
+				fullBars = Set.of(trained.stream().map(CanvasRow::getSkill).filter(skill -> skill != Skill.HITPOINTS).findFirst().orElse(Skill.HITPOINTS));
+			}
+		}
+		else if (drawn.stream().noneMatch(row -> fullBars.contains(row.getSkill())))
+		{
+			fullBars = Set.of(drawn.stream().filter(CanvasRow::isGoal).findFirst().orElse(drawn.get(0)).getSkill());
+		}
+		return fullBars;
+	}
+
+	long getIdle(CanvasRow row)
+	{
+		return plugin.getIdle(row.getSkill());
 	}
 
 	private void drawFull(Graphics2D graphics, CanvasRow row, int y)
@@ -333,7 +364,7 @@ class CanvasBoxOverlay extends Overlay
 
 	private static Color statusColor(CanvasRow row, Color normal)
 	{
-		return row.isReached() ? REACHED : row.isResting() ? Color.ORANGE : normal;
+		return row.isReached() ? REACHED : row.hasStatus() ? Color.ORANGE : row.isResting() ? QUIET : normal;
 	}
 
 	private static void drawBackground(Graphics2D graphics, int y, Dimension size)

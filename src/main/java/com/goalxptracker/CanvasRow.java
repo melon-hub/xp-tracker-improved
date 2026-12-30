@@ -50,6 +50,8 @@ class CanvasRow
 	boolean paused;
 	/** Milliseconds without XP, or 0 until that's long enough to count as idle. */
 	long idle;
+	/** Whether it's only shown because the player logged in, and hasn't been trained since. */
+	boolean waiting;
 	int xpPerHour;
 	int xpGained;
 	/** Integer.MAX_VALUE when it's unknown. */
@@ -60,7 +62,7 @@ class CanvasRow
 	int xpGainedSinceReset;
 	long secondsSinceReset;
 
-	static CanvasRow of(Skill skill, XpSnapshotSingle snapshot, boolean target, Target passed, boolean paused, long idle)
+	static CanvasRow of(Skill skill, XpSnapshotSingle snapshot, boolean target, Target passed, boolean paused, long idle, boolean waiting)
 	{
 		final int xp = snapshot.getEndGoalXp() - snapshot.getXpRemainingToGoal();
 		int start = snapshot.getStartGoalXp();
@@ -79,7 +81,7 @@ class CanvasRow
 		final boolean showPassed = passed != null && !target;
 		return new CanvasRow(skill, xp,
 			showPassed ? passed.getStartXp() : start, showPassed ? passed.getEndXp() : end,
-			goal || showPassed, showPassed || target && xp >= end, paused, idle,
+			goal || showPassed, showPassed || target && xp >= end, paused, idle, waiting,
 			snapshot.getXpPerHour(), snapshot.getXpGainedInSession(), actionsLeft,
 			snapshot.getActionsInSession(), snapshot.getActionsPerHour(),
 			snapshot.getXpGainedSinceReset(), snapshot.getSecondsSinceReset());
@@ -154,7 +156,7 @@ class CanvasRow
 
 	boolean isResting()
 	{
-		return !reached && (paused || idle > 0);
+		return !reached && (paused || waiting || idle > 0);
 	}
 
 	/** Says it's reached, paused or idle, or gives its XP/hr. */
@@ -168,7 +170,7 @@ class CanvasRow
 		{
 			return "Paused";
 		}
-		if (isResting())
+		if (idle > 0 && !waiting)
 		{
 			final long minutes = idle / 60_000;
 			return "Idle " + (minutes < 60 ? minutes + "m" : minutes / 60 + "h");
@@ -209,10 +211,16 @@ class CanvasRow
 		}
 	}
 
-	/** The first stat, or the status when the skill has reached its target, is paused or is idle. */
+	/** Whether the status goes in place of the first stat, because it has reached its target, is paused or is idle. */
+	boolean hasStatus()
+	{
+		return reached || paused || idle > 0 && !waiting;
+	}
+
+	/** The first stat, or the status. */
 	String getFirst(XpPanelLabel stat, boolean words)
 	{
-		return reached || isResting() ? getStatus() : getStat(stat, words);
+		return hasStatus() ? getStatus() : getStat(stat, words);
 	}
 
 	String getTimeLeft()

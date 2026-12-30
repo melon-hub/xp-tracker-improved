@@ -65,7 +65,6 @@ class XpPanel extends PluginPanel
 	private final JPanel layoutPanel = new JPanel();
 	private final DragAndDropReorderPane infoBoxPanel = new DragAndDropReorderPane();
 	private final JLabel shrinkAll = new JLabel();
-	private final OriginalTrackerNotice notice = new OriginalTrackerNotice();
 
 	/* This displays the "No exp gained" text */
 	private final PluginErrorPanel errorPanel = new PluginErrorPanel();
@@ -178,7 +177,7 @@ class XpPanel extends PluginPanel
 			infoBoxes.put(skill, infoBox);
 		}
 
-		errorPanel.setContent("Exp trackers", "Gain XP to start tracking.<br>Right-click a skill in the skills tab to set a target.");
+		errorPanel.setContent("Exp trackers", "Skills show up here once you gain XP.<br>Right-click one in the skills tab to set a target.");
 		add(errorPanel);
 	}
 
@@ -202,24 +201,6 @@ class XpPanel extends PluginPanel
 	void updateBarColors()
 	{
 		infoBoxes.values().forEach(XpInfoBox::updateBarColor);
-	}
-
-	void showNotice(boolean show)
-	{
-		if (show == (notice.getParent() != null))
-		{
-			return;
-		}
-		if (show)
-		{
-			layoutPanel.add(notice, 0);
-		}
-		else
-		{
-			layoutPanel.remove(notice);
-		}
-		layoutPanel.revalidate();
-		layoutPanel.repaint();
 	}
 
 	void resetAllInfoBoxes()

@@ -31,9 +31,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum CanvasBox
 {
-	ONE_BOX("One box", "Skills show up when you train them"),
-	SLIM_BARS("Slim bars", "Skills show up when you train them"),
-	CLASSIC("Classic", "Right-click a skill to add its box");
+	ONE_BOX("One box", "Right-click a skill to set a target or add it"),
+	SLIM_BARS("Slim bars", "Right-click a skill to set a target or add it"),
+	CLASSIC("Classic", "Right-click a skill to set a target or add it");
 
 	private final String name;
 	private final String description;

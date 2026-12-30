@@ -29,6 +29,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.Value;
 import net.runelite.api.Experience;
+import net.runelite.client.util.QuantityFormatter;
 
 /**
  * The XP to reach for a skill, and the XP it counts from.
@@ -36,6 +37,7 @@ import net.runelite.api.Experience;
 @Value
 class Target
 {
+	private static final Pattern LEVEL = Pattern.compile("0*(\\d{1,2}|1[01]\\d|12[0-6])");
 	private static final Pattern INPUT = Pattern.compile("(\\d+|\\d{1,3}(?:,\\d{3})+)(?:(\\.\\d+)?\\s*([km]))?");
 
 	private static final Pattern SAVED = Pattern.compile("\\d{1,9},\\d{1,9}");
@@ -79,7 +81,8 @@ class Target
 	{
 		if (parse(input, -1) >= 0)
 		{
-			return "You're past that, you're level " + Experience.getLevelForXp(currentXp);
+			return LEVEL.matcher(input.trim()).matches() ? "You're past that, you're level " + Experience.getLevelForXp(currentXp)
+				: "You already have " + QuantityFormatter.quantityToRSDecimalStack(currentXp, true) + " XP";
 		}
 		if (input.trim().length() <= LONGEST && INPUT.matcher(input.trim().toLowerCase()).matches())
 		{
