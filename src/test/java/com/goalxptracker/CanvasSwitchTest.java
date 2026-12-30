@@ -50,7 +50,7 @@ public class CanvasSwitchTest
 	}
 
 	@Test
-	public void resetAllForgetsOldClassicBoxes()
+	public void resetAllTakesClassicBoxesOffUntilTrained()
 	{
 		pick(CanvasBox.CLASSIC);
 		tracker.choose(FISHING, "Add to canvas");
@@ -59,13 +59,16 @@ public class CanvasSwitchTest
 		tracker.pass(1000);
 		tracker.plugin.resetAndInitState();
 		assertTrue(shown().isEmpty());
+		pick(CanvasBox.CLASSIC);
+		assertFalse("taken off by Reset all", tracker.onCanvas(FISHING));
+		pick(CanvasBox.ONE_BOX);
 		tracker.gain(FISHING, 10);
 		pick(CanvasBox.CLASSIC);
-		assertFalse("only trained since Reset all", tracker.onCanvas(FISHING));
+		assertTrue("added and never removed", tracker.onCanvas(FISHING));
 	}
 
 	@Test
-	public void resetForgetsOldClassicBox()
+	public void resetTakesClassicBoxOffUntilTrained()
 	{
 		pick(CanvasBox.CLASSIC);
 		tracker.choose(FISHING, "Add to canvas");
@@ -73,9 +76,12 @@ public class CanvasSwitchTest
 		tracker.gain(FISHING, 10);
 		tracker.pass(1000);
 		tracker.panelMenu(FISHING, "Reset");
+		pick(CanvasBox.CLASSIC);
+		assertFalse("taken off by Reset", tracker.onCanvas(FISHING));
+		pick(CanvasBox.ONE_BOX);
 		tracker.gain(FISHING, 10);
 		pick(CanvasBox.CLASSIC);
-		assertFalse("only trained since Reset", tracker.onCanvas(FISHING));
+		assertTrue("added and never removed", tracker.onCanvas(FISHING));
 	}
 
 	@Test
@@ -162,17 +168,37 @@ public class CanvasSwitchTest
 	}
 
 	@Test
-	public void clearedTargetsClassicBoxSurvivesALookAtOneBox()
+	public void clearingATargetRemovesItsClassicBoxUnlessItWasAdded()
 	{
 		pick(CanvasBox.CLASSIC);
 		tracker.typeTarget(FISHING, "75");
 		tracker.choose(FISHING, "Clear target");
-		tracker.pass(11 * MINUTE);
-		tracker.gain(ATTACK, 10);
-		assertTrue(tracker.onCanvas(FISHING));
+		assertFalse(tracker.onCanvas(FISHING));
+		tracker.typeTarget(FISHING, "75");
 		pick(CanvasBox.SLIM_BARS);
+		tracker.choose(FISHING, "Clear target");
 		pick(CanvasBox.CLASSIC);
-		assertTrue("it had a Classic box a moment ago", tracker.onCanvas(FISHING));
+		assertFalse("cleared in Slim bars", tracker.onCanvas(FISHING));
+		tracker.choose(FISHING, "Add to canvas");
+		tracker.typeTarget(FISHING, "75");
+		tracker.choose(FISHING, "Clear target");
+		assertTrue("added", tracker.onCanvas(FISHING));
+	}
+
+	@Test
+	public void changingATargetKeepsTheOrderOfClassicBoxes()
+	{
+		pick(CanvasBox.CLASSIC);
+		tracker.typeTarget(FISHING, "75");
+		tracker.typeTarget(ATTACK, "75");
+		final List<Skill> order = boxes();
+		tracker.typeTarget(FISHING, "80");
+		assertEquals(order, boxes());
+	}
+
+	private List<Skill> boxes()
+	{
+		return tracker.overlays.stream().filter(o -> o instanceof XpInfoBoxOverlay).map(o -> ((XpInfoBoxOverlay) o).getSkill()).collect(Collectors.toList());
 	}
 
 	@Test
@@ -211,7 +237,10 @@ public class CanvasSwitchTest
 			tracker.typeTarget(SLAYER, "75");
 			tracker.gain(HITPOINTS, 10);
 			tracker.gain(ATTACK, 10);
-			tracker.choose(ATTACK, "Remove from canvas");
+			if (i == 0)
+			{
+				tracker.choose(ATTACK, "Remove from canvas");
+			}
 			tracker.plugin.pauseSkill(STRENGTH, i % 2 == 0);
 			for (int n = i, step = 0; step < 6; step++, n /= 3)
 			{
@@ -258,7 +287,7 @@ public class CanvasSwitchTest
 	}
 
 	@Test
-	public void savedTargetsClassicBoxComesBackWhenTrained() throws Exception
+	public void classicBoxesComeBackAtLogin() throws Exception
 	{
 		pick(CanvasBox.CLASSIC);
 		tracker.typeTarget(FISHING, "75");
@@ -266,11 +295,12 @@ public class CanvasSwitchTest
 		tracker.gain(FISHING, 20);
 		tracker.gain(STRENGTH, 20);
 		tracker.restart();
-		assertFalse("not trained yet", tracker.onCanvas(FISHING));
+		tracker.pass(1000);
+		assertTrue("not trained yet", tracker.onCanvas(FISHING) && tracker.onCanvas(STRENGTH));
 		tracker.gain(FISHING, 10);
 		tracker.gain(STRENGTH, 10);
 		tracker.gain(FISHING, 10);
-		assertEquals("one box, and none for Strength, as in RuneLite", 1,
+		assertEquals("one box each", 2,
 			tracker.overlays.stream().filter(o -> o instanceof XpInfoBoxOverlay).count());
 		assertTrue(tracker.onCanvas(FISHING));
 

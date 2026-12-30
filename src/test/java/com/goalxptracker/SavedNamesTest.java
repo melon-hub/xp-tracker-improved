@@ -50,6 +50,7 @@ public class SavedNamesTest
 			"progressBarLabel",
 			"resetSkillRateAfter",
 			"saveState",
+			"showTrainedSkills",
 			"skillTabOverlayMenuOptions",
 			"skillsToShow",
 			"xpPanelLabel1",
@@ -90,6 +91,18 @@ public class SavedNamesTest
 
 		tracker.saved.put(PROFILE + "target_ATTACK", "9000000,10000000");
 		assertEquals(new Target(9_000_000, 10_000_000), tracker.plugin.getTarget(Skill.ATTACK));
+	}
+
+	@Test
+	public void canvasChoice() throws Exception
+	{
+		final ReplicaTracker tracker = new ReplicaTracker();
+		tracker.launch().login();
+		tracker.choose(Skill.ATTACK, "Add to canvas");
+		tracker.choose(Skill.ATTACK, "Remove from canvas");
+		assertEquals("removed", tracker.saved.get(PROFILE + "canvas_ATTACK"));
+		tracker.choose(Skill.ATTACK, "Add to canvas");
+		assertEquals("added", tracker.saved.get(PROFILE + "canvas_ATTACK"));
 	}
 
 	@Test

@@ -60,10 +60,11 @@ public class CanvasLimitTest
 		tracker.pass(5 * MINUTE);
 		tracker.gain(STRENGTH, 40);
 		assertEquals(Arrays.asList(STRENGTH), fitted(1));
+		assertEquals(Arrays.asList(STRENGTH, FISHING), fitted(0));
 		assertTrue(row(FISHING).isResting());
 		tracker.choose(FISHING, "Remove from canvas");
 		tracker.choose(FISHING, "Add to canvas");
-		assertEquals(Arrays.asList(STRENGTH), fitted(1));
+		assertEquals("added, so it isn't counted", Arrays.asList(STRENGTH, FISHING), fitted(1));
 	}
 
 	@Test
@@ -78,7 +79,7 @@ public class CanvasLimitTest
 			tracker.pass(MINUTE);
 			tracker.gain(STRENGTH, 40);
 		}
-		assertEquals("status " + row(FISHING).getStatus(), Arrays.asList(STRENGTH), fitted(1));
+		assertEquals("status " + row(FISHING).getStatus(), Arrays.asList(STRENGTH, FISHING), fitted(1));
 	}
 
 	@Test
@@ -245,7 +246,8 @@ public class CanvasLimitTest
 			final int most = new int[]{0, 1, 2, 3, 30}[random.nextInt(5)];
 			final List<Skill> all = fitted(0);
 			final List<Skill> some = fitted(most);
-			assertEquals(all.subList(0, most == 0 ? all.size() : Math.min(most, all.size())), some);
+			assertEquals(most == 0 ? all.size() : Math.min(most, all.size()), some.size());
+			assertEquals("same order", all.stream().filter(some::contains).collect(Collectors.toList()), some);
 			final Dimension size = draw();
 			final java.util.LinkedHashSet<Skill> under = new java.util.LinkedHashSet<>();
 			for (int y = 0; y < size.height; y++)

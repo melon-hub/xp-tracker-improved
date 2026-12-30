@@ -16,6 +16,8 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -24,6 +26,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -31,6 +34,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
+import javax.swing.JLabel;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
@@ -38,6 +42,8 @@ import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.Experience;
 import net.runelite.api.GameState;
+import net.runelite.api.Menu;
+import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.Player;
 import net.runelite.api.Skill;
@@ -47,6 +53,7 @@ import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuEntryAdded;
+import net.runelite.api.events.MenuOpened;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.RuneLite;
@@ -106,7 +113,12 @@ public class BothTrackersTest
 	private final Map<Skill, Integer> xp = new HashMap<>();
 	private final List<Overlay> overlays = new ArrayList<>();
 	private final List<BooleanSupplier> later = new ArrayList<>();
+	/** What a right-click showed, and what each option does. */
 	private final Map<String, Consumer<MenuEntry>> menu = new LinkedHashMap<>();
+	private final List<MenuEntry> entries = new ArrayList<>();
+	/** Adds options to the menu before the trackers do, or after them. */
+	private Runnable before = () -> { };
+	private Runnable after = () -> { };
 	private GameState state = GameState.STARTING;
 	private Injector injector;
 	private PluginManager plugins;
@@ -134,29 +146,61 @@ public class BothTrackersTest
 		return i.getMethod().isDefault() ? i.callRealMethod() : Mockito.RETURNS_DEFAULTS.answer(i);
 	}
 
-	private Object menuEntry(org.mockito.invocation.InvocationOnMock made)
+	private MenuEntry menuEntry()
 	{
-		String[] text = new String[2];
+		String[] text = {"", ""};
+		MenuAction[] type = {MenuAction.CC_OP};
+		List<Consumer<MenuEntry>> click = new ArrayList<>();
 		return Mockito.mock(MenuEntry.class, i ->
 		{
 			switch (i.getMethod().getName())
 			{
+				case "getOption":
+					return text[0];
+				case "getTarget":
+					return text[1];
+				case "getType":
+					return type[0];
+				case "onClick":
+					if (i.getArguments().length == 0)
+					{
+						return click.isEmpty() ? null : click.get(0);
+					}
+					click.add(i.getArgument(0));
+					break;
 				case "setOption":
 					text[0] = i.getArgument(0);
 					break;
 				case "setTarget":
 					text[1] = i.getArgument(0);
 					break;
-				case "onClick":
-					String shown = text[0];
-					menu.merge(shown, i.getArgument(0), (a, b) ->
-					{
-						throw new AssertionError("two entries called " + shown);
-					});
+				case "setType":
+					type[0] = i.getArgument(0);
 					break;
+				case "hashCode":
+				case "equals":
+				case "toString":
+					return Mockito.RETURNS_DEFAULTS.answer(i);
 			}
 			return i.getMock();
 		});
+	}
+
+	/** An option from the game or another plugin. */
+	private void addEntry(MenuAction type, String option, String target)
+	{
+		MenuEntry entry = menuEntry().setType(type).setOption(option).setTarget(target);
+		entry.onClick(e ->
+		{
+		});
+		entries.add(entry);
+	}
+
+	private MenuEntry createEntry()
+	{
+		MenuEntry entry = menuEntry();
+		entries.add(entry);
+		return entry;
 	}
 
 	/** Opens RuneLite with these plugins on, up to the login screen. */
@@ -172,6 +216,13 @@ public class BothTrackersTest
 		Player player = Mockito.mock(Player.class);
 		Mockito.when(player.getName()).thenReturn("Player");
 		Mockito.when(player.getWorldLocation()).thenReturn(new WorldPoint(2484, 3437, 0));
+		Menu openMenu = Mockito.mock(Menu.class);
+		Mockito.when(openMenu.getMenuEntries()).thenAnswer(i -> entries.toArray(new MenuEntry[0]));
+		Mockito.doAnswer(i ->
+		{
+			assertTrue(entries.remove(i.<MenuEntry>getArgument(0)));
+			return null;
+		}).when(openMenu).removeMenuEntry(Mockito.any());
 		Client client = (Client) Mockito.mock(Component.class, Mockito.withSettings().extraInterfaces(Client.class).stubOnly().defaultAnswer(i ->
 		{
 			switch (i.getMethod().getName())
@@ -191,7 +242,9 @@ public class BothTrackersTest
 				case "getMouseCanvasPosition":
 					return new net.runelite.api.Point(20, 20);
 				case "createMenuEntry":
-					return menuEntry(i);
+					return createEntry();
+				case "getMenu":
+					return openMenu;
 				default:
 					return Mockito.RETURNS_DEFAULTS.answer(i);
 			}
@@ -424,17 +477,35 @@ public class BothTrackersTest
 
 	private List<String> rightClick(String skill)
 	{
-		menu.clear();
+		entries.clear();
+		before.run();
 		MenuEntry entry = Mockito.mock(MenuEntry.class);
 		Mockito.when(entry.getOption()).thenReturn("View <col=ff981f>" + skill + "</col> guide");
 		Mockito.when(entry.getParam1()).thenReturn(InterfaceID.Stats.UNIVERSE);
 		events.post(new MenuEntryAdded(entry));
-		return new ArrayList<>(menu.keySet());
+		after.run();
+		events.post(new MenuOpened());
+		menu.clear();
+		for (MenuEntry shown : entries)
+		{
+			menu.put(shown.getOption(), shown.onClick());
+		}
+		return entries.stream().map(MenuEntry::getOption).collect(Collectors.toList());
 	}
 
 	private List<String> canvasOptions(String skill)
 	{
 		return rightClick(skill).stream().filter(o -> o.contains("canvas")).collect(Collectors.toList());
+	}
+
+	/** RuneLite's Cooking box says you stopped after 3 real seconds, which a slow computer can take to get here. */
+	private void keepCooking() throws Exception
+	{
+		final Field session = CookingPlugin.class.getDeclaredField("session");
+		session.setAccessible(true);
+		final Field last = session.getType().getDeclaredField("lastCookingAction");
+		last.setAccessible(true);
+		last.set(session.get(plugin(CookingPlugin.class)), Instant.now().plusSeconds(3600));
 	}
 
 	/** What each plugin that reads from XP Tracker draws, by overlay name, and the XP Globes hover box. */
@@ -495,6 +566,7 @@ public class BothTrackersTest
 		run.open(original, ours);
 		run.logIn();
 		run.train();
+		run.keepCooking();
 		Map<String, BufferedImage> drawn = run.readers();
 		OUT.mkdirs();
 		BufferedImage sheet = new BufferedImage(300, 100 * drawn.size(), BufferedImage.TYPE_INT_RGB);
@@ -571,85 +643,32 @@ public class BothTrackersTest
 		assertFalse("starts on the tracker", contains(ourSidebar, SettingsPanel.class));
 	}
 
-	private boolean noticeInPanel()
-	{
-		return contains(ourSidebar, OriginalTrackerNotice.class);
-	}
-
 	private static boolean contains(Container in, Class<?> type)
 	{
 		return Arrays.stream(in.getComponents()).anyMatch(c -> type.isInstance(c) || c instanceof Container && contains((Container) c, type));
 	}
 
 	@Test
-	public void untickingTheOptionLeavesOneCanvasOptionAndClearsTheNotice() throws Exception
+	public void untickingTheOptionLeavesOneCanvasOption() throws Exception
 	{
 		open(true, true);
-		assertTrue(noticeInPanel());
-		SettingsPanel ourSettings = openSettings();
-		assertFalse("once is enough", contains(ourSettings, OriginalTrackerNotice.class));
-		openTab("Tracker");
-		assertEquals("ours never changes RuneLite's settings", null, settings.get(CANVAS_OPTION));
 		logIn();
 		setOriginalsOption(false);
-		assertFalse(noticeInPanel());
+		assertEquals("ours never changes RuneLite's settings", "false", settings.get(CANVAS_OPTION));
 		for (Skill skill : Skill.values())
 		{
 			assertEquals(Arrays.asList("Add to canvas"), canvasOptions(skill.getName()));
 		}
 		assertTrue("RuneLite's stays on", plugins.isPluginActive(plugin(XpTrackerPlugin.class)));
-		setOriginalsOption(true);
-		assertTrue(noticeInPanel());
 	}
 
 	@Test
-	public void noticeComesBackEveryTime() throws Exception
-	{
-		open(true, true);
-		toggle(GoalXpTrackerPlugin.class, false);
-		toggle(GoalXpTrackerPlugin.class, true);
-		assertTrue(noticeInPanel());
-		toggle(XpTrackerPlugin.class, false);
-		assertFalse(noticeInPanel());
-		toggle(XpTrackerPlugin.class, true);
-		assertTrue(noticeInPanel());
-
-		// And after closing and opening RuneLite
-		BothTrackersTest again = new BothTrackersTest();
-		again.settings.putAll(settings);
-		again.open(true, true);
-		assertTrue(again.noticeInPanel());
-	}
-
-	@Test
-	public void noWarningWithoutRuneLitesTracker() throws Exception
-	{
-		open(false, true);
-		logIn();
-		assertFalse(noticeInPanel());
-		assertEquals(Arrays.asList("Add to canvas"), canvasOptions("Attack"));
-	}
-
-	@Test
-	public void noWarningWhenOurOwnOptionIsOff() throws Exception
+	public void ourOwnOptionOff() throws Exception
 	{
 		settings.put("goal-xp-tracker.skillTabOverlayMenuOptions", "false");
 		open(true, true);
 		logIn();
-		assertFalse(noticeInPanel());
 		assertEquals(Arrays.asList("Add to canvas"), canvasOptions("Attack"));
-	}
-
-	@Test
-	public void warnsAfterSwitchingToAProfileWithTheOptionOn() throws Exception
-	{
-		settings.put(CANVAS_OPTION, "false");
-		open(true, true);
-		settings.remove(CANVAS_OPTION);
-		events.post(new ProfileChanged());
-		frame();
-		frame();
-		assertTrue(noticeInPanel());
 	}
 
 	/** RuneLite's own tracker reports a finished session to RuneLite's website. Ours doesn't. */
@@ -734,15 +753,84 @@ public class BothTrackersTest
 		assertEquals("goal-xp-tracker", XpTrackerConfig.class.getAnnotation(ConfigGroup.class).value());
 	}
 
+	private boolean hasRuneLitesBox(String skill)
+	{
+		return overlays.stream().anyMatch(o -> o.getPlugin() instanceof XpTrackerPlugin && o.getName().endsWith("XpInfoBoxOverlay" + skill));
+	}
+
+	private boolean hasOurBox(Skill skill)
+	{
+		return ((GoalXpTrackerPlugin) plugin(GoalXpTrackerPlugin.class)).hasOverlay(skill);
+	}
+
+	/** With both trackers as they come, and whichever of the two adds its option first. */
 	@Test
-	public void theTwoCanvasOptionsCantBeMixedUp() throws Exception
+	public void oneCanvasOptionThatIsOurs() throws Exception
+	{
+		for (Class<?> last : Arrays.asList(null, XpTrackerPlugin.class, GoalXpTrackerPlugin.class))
+		{
+			BothTrackersTest run = new BothTrackersTest();
+			run.open(true, true);
+			if (last != null)
+			{
+				run.toggle(last, false);
+				run.toggle(last, true);
+			}
+			run.logIn();
+			for (Skill skill : Skill.values())
+			{
+				assertEquals(Arrays.asList("Add to canvas"), run.canvasOptions(skill.getName()));
+				run.menu.get("Add to canvas").accept(null);
+				assertTrue(run.hasOurBox(skill));
+				assertFalse(run.hasRuneLitesBox(skill.getName()));
+				assertEquals(Arrays.asList("Remove from canvas"), run.canvasOptions(skill.getName()));
+				run.menu.get("Remove from canvas").accept(null);
+				assertFalse(run.hasOurBox(skill));
+			}
+			assertEquals("RuneLite's settings", null, run.settings.get(CANVAS_OPTION));
+		}
+	}
+
+	/** Its box can be there from before ours was turned on. */
+	@Test
+	public void runeLitesBoxCanStillBeTakenOff() throws Exception
+	{
+		open(true, false);
+		logIn();
+		canvasOptions("Attack");
+		menu.get("Add to canvas").accept(null);
+		assertTrue(hasRuneLitesBox("Attack"));
+		toggle(GoalXpTrackerPlugin.class, true);
+		events.post(new GameTick());
+		events.post(new GameTick());
+		assertEquals(Set.of("Remove from canvas", "Add to canvas (Improved)"), Set.copyOf(canvasOptions("Attack")));
+		menu.get("Remove from canvas").accept(null);
+		assertFalse(hasRuneLitesBox("Attack"));
+		assertEquals(Arrays.asList("Add to canvas"), canvasOptions("Attack"));
+	}
+
+	@Test
+	public void everyOtherOptionStays() throws Exception
 	{
 		open(true, true);
 		logIn();
-		List<String> options = canvasOptions("Attack");
-		assertTrue(options.toString(), options.size() == 2 && options.contains("Add to canvas") && options.contains("Add to canvas (Improved)"));
-		menu.get("Add to canvas (Improved)").accept(null);
-		assertTrue(canvasOptions("Attack").contains("Remove from canvas (Improved)"));
-		assertTrue(canvasOptions("Attack").contains("Add to canvas"));
+		Runnable others = () ->
+		{
+			addEntry(MenuAction.CANCEL, "Cancel", "");
+			addEntry(MenuAction.CC_OP, "Add to canvas", "<col=ff981f>Attack</col>");
+			addEntry(MenuAction.RUNELITE, "Add to canvas", "<col=ff981f>Strength</col>");
+			addEntry(MenuAction.RUNELITE, "Lookup", "<col=ff981f>Attack</col>");
+		};
+		int count = rightClick("Attack").size();
+		before = others;
+		assertEquals(count + 4, rightClick("Attack").size());
+		after = others;
+		assertEquals(count + 8, rightClick("Attack").size());
+		// A menu without a skill
+		entries.clear();
+		others.run();
+		events.post(new MenuOpened());
+		assertEquals(4, entries.size());
 	}
+
 }

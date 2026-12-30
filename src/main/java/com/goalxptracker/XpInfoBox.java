@@ -28,6 +28,8 @@ package com.goalxptracker;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.EventQueue;
 import java.awt.GraphicsConfiguration;
@@ -227,7 +229,7 @@ class XpInfoBox extends JPanel
 		headerPanel.setBackground(ColorScheme.DARKER_GRAY_COLOR);
 		headerPanel.setLayout(new BorderLayout());
 
-		statsPanel.setLayout(new DynamicGridLayout(2, 2));
+		statsPanel.setLayout(new StatsLayout());
 		statsPanel.setBackground(ColorScheme.DARKER_GRAY_COLOR);
 		statsPanel.setBorder(new EmptyBorder(9, 2, 9, 2));
 
@@ -524,5 +526,35 @@ class XpInfoBox extends JPanel
 	static String htmlLabel(String key, String valueStr)
 	{
 		return String.format(HTML_LABEL_TEMPLATE, ColorUtil.toHexColor(ColorScheme.LIGHT_GRAY_COLOR), key, valueStr);
+	}
+
+	/** Two long numbers fill the row, so the left one would touch the label beside it. The columns then use the space at the edges. */
+	static class StatsLayout extends DynamicGridLayout
+	{
+		private static final int GAP = 4;
+
+		StatsLayout()
+		{
+			super(2, 2);
+		}
+
+		@Override
+		public void layoutContainer(Container stats)
+		{
+			super.layoutContainer(stats);
+			if (isTight(stats.getComponent(0)) || isTight(stats.getComponent(2)))
+			{
+				for (int i = 0; i < stats.getComponentCount(); i++)
+				{
+					final Component stat = stats.getComponent(i);
+					stat.setLocation(stat.getX() + (i % 2 == 0 ? -GAP / 2 : GAP / 2), stat.getY());
+				}
+			}
+		}
+
+		private static boolean isTight(Component stat)
+		{
+			return stat.getWidth() - stat.getPreferredSize().width < GAP;
+		}
 	}
 }

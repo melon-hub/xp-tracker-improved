@@ -17,10 +17,10 @@ public class OriginalTrackerNamesTest
 	@Test
 	public void setting()
 	{
-		assertEquals(OriginalTrackerWarning.ORIGINAL_CONFIG_GROUP, CONFIG.getAnnotation(ConfigGroup.class).value());
+		assertEquals(OriginalTrackerOption.ORIGINAL_CONFIG_GROUP, CONFIG.getAnnotation(ConfigGroup.class).value());
 		assertTrue(Arrays.stream(CONFIG.getMethods())
 			.map(m -> m.getAnnotation(ConfigItem.class))
-			.anyMatch(item -> item != null && item.keyName().equals(OriginalTrackerWarning.CANVAS_OPTION)));
+			.anyMatch(item -> item != null && item.keyName().equals(OriginalTrackerOption.CANVAS_OPTION)));
 	}
 
 	@Test

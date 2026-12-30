@@ -26,17 +26,20 @@ package com.goalxptracker;
 
 import javax.inject.Inject;
 import javax.inject.Singleton;
+import net.runelite.api.Menu;
+import net.runelite.api.MenuAction;
+import net.runelite.api.MenuEntry;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.plugins.xptracker.XpTrackerPlugin;
 
 /**
- * Checks whether RuneLite's own XP Tracker adds the same canvas option to skills. Players are only told to turn that option
- * off, because XP Globes, Agility and others get their numbers from that plugin.
+ * The canvas option that RuneLite's own XP Tracker adds to skills, which is the same as ours. Players aren't told to turn that
+ * plugin off, because XP Globes, Agility and others get their numbers from it.
  */
 @Singleton
-class OriginalTrackerWarning
+class OriginalTrackerOption
 {
 	static final String ORIGINAL_CONFIG_GROUP = "xpTracker";
 	// Both trackers use this key. It's on unless it's been unticked.
@@ -65,6 +68,32 @@ class OriginalTrackerWarning
 		return isOriginalOn()
 			&& isCanvasOptionOn(ORIGINAL_CONFIG_GROUP)
 			&& isCanvasOptionOn(GoalXpTrackerPlugin.CONFIG_GROUP);
+	}
+
+	/**
+	 * With both trackers on, a skill's menu has two options to add it to the canvas. This removes RuneLite's and leaves ours,
+	 * without "(Improved)". RuneLite's option to remove its own box stays, or that box couldn't be taken off.
+	 */
+	void removeFrom(Menu menu)
+	{
+		final MenuEntry[] entries = menu.getMenuEntries();
+		for (MenuEntry ours : entries)
+		{
+			if (ours.getType() != MenuAction.RUNELITE || !ours.getOption().endsWith(GoalXpTrackerPlugin.IMPROVED))
+			{
+				continue;
+			}
+			for (MenuEntry entry : entries)
+			{
+				if (entry.getType() == MenuAction.RUNELITE && entry.getOption().equals(GoalXpTrackerPlugin.MENUOP_ADD_CANVAS_TRACKER)
+					&& entry.getTarget().equals(ours.getTarget()))
+				{
+					menu.removeMenuEntry(entry);
+					ours.setOption(ours.getOption().replace(GoalXpTrackerPlugin.IMPROVED, ""));
+					break;
+				}
+			}
+		}
 	}
 
 	private boolean isCanvasOptionOn(String configGroup)

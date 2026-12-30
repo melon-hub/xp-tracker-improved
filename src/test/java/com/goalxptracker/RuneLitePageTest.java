@@ -94,9 +94,9 @@ public class RuneLitePageTest
 			}
 			numbers++;
 			// Or the name already says it
-			boolean named = item.name().startsWith("Skills ");
+			boolean named = item.name().startsWith("Max targets ");
 			assertTrue(item.name() + " has no unit", named != (item.getUnits() != null));
-			String unit = named ? "skills" : Map.of(Units.MINUTES, "minutes").get(item.getUnits().value());
+			String unit = named ? "targets" : Map.of(Units.MINUTES, "minutes").get(item.getUnits().value());
 			assertTrue(item.name() + " has a unit without a word", unit != null);
 			for (Component number : new Component[]{runeLites, find(window.panel, item.key())})
 			{
@@ -126,6 +126,11 @@ public class RuneLitePageTest
 		JPanel page = page();
 		for (ConfigItemDescriptor item : items())
 		{
+			if (item.key().equals("showTrainedSkills"))
+			{
+				// It's hidden for Classic, which was picked a moment ago.
+				configManager.setConfiguration(GoalXpTrackerPlugin.CONFIG_GROUP, "canvasBox", CanvasBox.ONE_BOX);
+			}
 			int[] before = ourScreen();
 			SwingUtilities.invokeAndWait(() -> change(control(page, item.name())));
 			assertFalse(item.name(), Arrays.equals(before, ourScreen()));

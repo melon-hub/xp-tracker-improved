@@ -27,7 +27,6 @@ package com.goalxptracker;
 import com.google.common.base.MoreObjects;
 import com.google.common.base.Splitter;
 import java.awt.BorderLayout;
-import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
@@ -86,6 +85,7 @@ import net.runelite.client.util.SwingUtil;
 class SettingsPanel extends PluginPanel
 {
 	private static final String GROUP = GoalXpTrackerPlugin.CONFIG_GROUP;
+	private static final List<String> NOT_FOR_CLASSIC = List.of("skillsToShow", "showTrainedSkills");
 	private static final int RESET_CONFIRM_MILLIS = 4000;
 	static final int TICK = 11;
 	private static final String OPEN_SECTIONS = "settingsSections";
@@ -259,7 +259,7 @@ class SettingsPanel extends PluginPanel
 					// The other sections have no preview.
 			}
 			// Settings with a list of choices are picked on the preview.
-			items.stream().filter(item -> !((Class<?>) item.getType()).isEnum()).forEach(item -> contents.add(item.key().equals("skillsToShow") ? notForClassic(setting(item)) : setting(item)));
+			items.stream().filter(item -> !((Class<?>) item.getType()).isEnum()).forEach(item -> contents.add(NOT_FOR_CLASSIC.contains(item.key()) ? notForClassic(setting(item)) : setting(item)));
 			add(section(section, contents, picked));
 		}
 		final JPanel reset = clear(new BorderLayout());
@@ -491,7 +491,7 @@ class SettingsPanel extends PluginPanel
 		return button;
 	}
 
-	private Component setting(ConfigItemDescriptor item)
+	private JPanel setting(ConfigItemDescriptor item)
 	{
 		final JPanel row = clear(new BorderLayout(4, 0));
 		final JLabel name = new JLabel(item.name());
@@ -502,15 +502,17 @@ class SettingsPanel extends PluginPanel
 		return row;
 	}
 
-	/** Classic doesn't use this setting, so it's hidden then. Its space stays, so nothing below moves. */
-	private Component notForClassic(Component setting)
+	/** Classic doesn't use these settings, so they're greyed out then. Hiding them would move everything below. */
+	private JPanel notForClassic(JPanel setting)
 	{
-		final CardLayout cards = new CardLayout();
-		final JPanel place = clear(cards);
-		place.add(setting, "others");
-		place.add(SettingsPreview.caption(" "), "classic");
-		controls.add(() -> cards.show(place, config.canvasBox() == CanvasBox.CLASSIC ? "classic" : "others"));
-		return place;
+		controls.add(() ->
+		{
+			for (Component part : setting.getComponents())
+			{
+				part.setEnabled(config.canvasBox() != CanvasBox.CLASSIC);
+			}
+		});
+		return setting;
 	}
 
 	private static String hover(ConfigItemDescriptor item)

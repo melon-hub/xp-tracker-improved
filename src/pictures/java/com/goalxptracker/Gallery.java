@@ -351,15 +351,16 @@ public class Gallery
 		final BufferedImage[] cells = new BufferedImage[folder == null ? PUBLIC_COLUMNS : COLUMNS.length];
 		for (int i = 0; i < cells.length; i++)
 		{
-			final ReplicaTracker tracker = new ReplicaTracker();
+			final ReplicaTracker tracker = Pictures.asInstalled();
 			tracker.settings.put("canvasBox", new String[]{"ONE_BOX", "SLIM_BARS", "CLASSIC", "CLASSIC"}[i]);
-			tracker.settings.put("canvasStat1", "XP_HOUR");
-			tracker.settings.put("canvasStat2", "TIME_TO_LEVEL");
-			tracker.settings.put("showIntermediateLevels", true);
 			scene.before.play(tracker);
 			tracker.launch().login().pass(1000);
 			scene.play.play(tracker);
-			cells[i] = i < 2 ? box(tracker) : i == 2 ? classic(tracker) : bars(tracker);
+			if (i < 3)
+			{
+				addAll(tracker);
+			}
+			cells[i] = i < 2 ? box(tracker) : i == 2 ? tracker.drawCanvas(GAME) : bars(tracker);
 		}
 		rows.put(name, cells);
 	}
@@ -392,17 +393,16 @@ public class Gallery
 		return size == null ? null : image;
 	}
 
-	private static BufferedImage classic(ReplicaTracker tracker)
+	/** Skills without a target are only on the canvas when the player adds them. */
+	private static void addAll(ReplicaTracker tracker)
 	{
-		// The player adds these one by one
 		for (Skill skill : tracker.skillsInPanel())
 		{
-			if (!tracker.onCanvas(skill))
+			if (tracker.panelMenuItems(skill).contains("Add to canvas"))
 			{
 				tracker.panelMenu(skill, "Add to canvas");
 			}
 		}
-		return tracker.drawCanvas(GAME);
 	}
 
 	private static BufferedImage bars(ReplicaTracker tracker) throws Exception

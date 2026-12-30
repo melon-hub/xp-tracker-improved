@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.function.BiFunction;
 import javax.imageio.ImageIO;
 import javax.swing.SwingUtilities;
@@ -99,6 +100,7 @@ public class SameAsXpTrackerTest
 			.replaceAll("(Set|Change|Clear) target <col=ff981f>Attack</col>,? ?", "")
 			// Only from the start of a word: trying again from every letter of the saved session took half the whole run
 			.replaceAll("(?<![^ {])[^ {]+\\.target_[A-Z]+=[0-9]+,[0-9]+(, )?", "")
+			.replaceAll("(?<![^ {])[^ {]+\\.canvas_[A-Z]+=(added|removed)(, )?", "")
 			.replaceAll(", }", "}")
 			// Left to RuneLite's own, which is meant to stay on
 			.replace("Open Wise Old Man, ", "")
@@ -251,11 +253,11 @@ public class SameAsXpTrackerTest
 			// The only difference allowed here is that ours already counts to a target, so where it does, RuneLite's is
 			// given the same goal without a drop. After a reset neither counts to one yet. Lost XP leaves both bars as
 			// they were, until the drop.
-			// Coming back, ours also redraws a target's bar with the XP it has now, or the next level once it's passed.
+			// Coming back, ours also redraws a target's bar with the XP it has now, or the next level once it's passed or was reached a while ago.
 			boolean back = input.matches("(.* )?(hop|relog|restart|toggle|awayfor \\d+|offline .*)");
 			for (Map.Entry<Skill, int[]> goal : goals.entrySet())
 			{
-				if (back && replica.xp.get(goal.getKey()) > goal.getValue()[1])
+				if (back && replica.xp.get(goal.getKey()) >= goal.getValue()[1] && ((ReplicaTracker) replica).plugin.getTarget(goal.getKey()) == null)
 				{
 					((OriginalTracker) original).applyGoal(goal.getKey(), -1, -1, true, true);
 					continue;
@@ -309,6 +311,17 @@ public class SameAsXpTrackerTest
 		}
 	}
 
+	/** On purpose: targets and added skills are back on the canvas at login. RuneLite's have to be added again. RandomPlayTest checks which. */
+	private static void addBoxesAtLogin(String input, Tracker original, Tracker replica)
+	{
+		if (input.matches("(.* )?(restart|toggle|relog|hop|(switch|offline|logoutfor|awayfor) .*)"))
+		{
+			// In the order ours are, as RuneLite stacks them in the order they were added
+			((ReplicaTracker) replica).overlays.stream().filter(o -> o instanceof XpInfoBoxOverlay).map(o -> ((XpInfoBoxOverlay) o).getSkill())
+				.collect(Collectors.toList()).forEach(((OriginalTracker) original)::addBox);
+		}
+	}
+
 	/** Compares two trackers as they are now and adds a row to the table. */
 	static boolean compare(String id, String input, String goalBy, Tracker original, Tracker replica,
 		String originalError, String replicaError, boolean draw, boolean screenshot) throws Exception
@@ -319,8 +332,10 @@ public class SameAsXpTrackerTest
 		PluginErrorPanel empty = ReplicaTracker.find(original.panel(), PluginErrorPanel.class);
 		if (empty != null)
 		{
-			SwingUtilities.invokeAndWait(() -> empty.setContent("Exp trackers", "Gain XP to start tracking.<br>Right-click a skill in the skills tab to set a target."));
+			SwingUtilities.invokeAndWait(() -> empty.setContent("Exp trackers", "Skills show up here once you gain XP.<br>Right-click one in the skills tab to set a target."));
 		}
+		((OriginalTracker) original).spreadStats();
+		addBoxesAtLogin(input, original, replica);
 		final boolean turnedOver = turnOver(input, original, replica);
 		// RuneLite's throws nothing in any of these, so an error on either side is a failure, even the same one
 		boolean same = originalError.isEmpty() && replicaError.isEmpty()
@@ -562,25 +577,7 @@ public class SameAsXpTrackerTest
 				assertTrue(t.typeTarget(Skill.ATTACK, typed(goalXp)));
 				train.on(t);
 			});
-			if (drops.length == 0)
-			{
-				// Different on purpose. A goal set in game doesn't reach XP Tracker's box until the next XP drop;
-				// a right-click target shows straight away.
-				// So it has to differ from RuneLite's as it is, and match it once RuneLite's has been given the goal
-				boolean differs = !withoutTargets(original.read()).equals(withoutTargets(targeted.read()));
-				String theirs = shown(original, input, originalError);
-				((OriginalTracker) original).applyGoal(Skill.ATTACK, startXp, goalXp, true, false);
-				boolean exact = compare(id, input, "right-click", original, targeted, originalError, error, draw, screenshot);
-				exact &= differs && targeted.read(Skill.ATTACK).contains("startGoalXp=" + startXp + ", endGoalXp=" + goalXp + ",");
-				String[] row = TABLE.get(TABLE.size() - 1);
-				row[3] = theirs;
-				row[5] = row[6] = exact ? "ON PURPOSE" : "FAIL";
-				same &= exact;
-			}
-			else
-			{
-				same &= compare(id, input, "right-click", original, targeted, originalError, error, draw, screenshot);
-			}
+			same &= compare(id, input, "right-click", original, targeted, originalError, error, draw, screenshot);
 		}
 		forgetTrackers();
 		return same;

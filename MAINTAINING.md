@@ -18,6 +18,12 @@ To keep this easy, put new code in a file of its own. Change RuneLite's files as
 
 **A new skill** works without an update, except for the goal set in game. Add it to the two lists at `startGoalVarpForSkill` and `endGoalVarpForSkill`, as RuneLite does.
 
+## Before a release
+
+1. Run `./gradlew test`. `DocsTest` fails when a page names something the plugin doesn't have, or leaves out a style.
+2. Run `./pictures.py --check`. It draws every picture again and fails when one is out of date, or was made by hand. It needs Python 3 and Pillow. The new pictures are left in place, so look at them and commit them.
+3. Read the README, `GALLERY.md` and the settings' hovers yourself. The checks know names, not whether a sentence is still true.
+
 ## Names that can never change
 
 Players have these saved. Rename one and they lose a setting, a target or their session, without an error. `SavedNamesTest` fails if you do.
@@ -25,7 +31,7 @@ Players have these saved. Rename one and they lose a setting, a target or their 
 - The plugin class, `GoalXpTrackerPlugin`. RuneLite saves whether the plugin is on under it.
 - The settings group, `goal-xp-tracker`, and every `keyName` in `XpTrackerConfig`.
 - The choices in `CanvasBox`, `XpPanelLabel`, `XpProgressBarLabel` and `DefaultBarColor`, as they're written in the code. What players read can change.
-- `target_` and `barColor_` with the skill's name after it, `state`, and how each is written.
+- `target_`, `barColor_` and `canvas_` with the skill's name after it, `state`, and how each is written.
 - The canvas boxes' names, `GoalXpCanvasBox` and `GoalXpInfoBoxOverlay` with the skill's name after it. RuneLite saves where they were dragged to under them.
 
 The name players see, "XP Tracker Improved", isn't one of these.

@@ -141,7 +141,7 @@ public class TargetPopupTest
 		for (String[] c : new String[][]{
 			{"60", "You're past that, you're level 66"},
 			{"66", "You're past that, you're level 66"},
-			{"400k", "You're past that, you're level 66"},
+			{"400k", "You already have 496.3K XP"},
 			{"201m", "The most you can enter is 200M XP"},
 			{"99999999999999999999", "The most you can enter is 200M XP"},
 			{"000000000000000000070", "Can't read that. Try a level or 2.5m XP"},
@@ -651,7 +651,7 @@ public class TargetPopupTest
 		tracker.setXp(ATTACK, Experience.getXpForLevel(67) + 10);
 		press(find(popup, "Next (67)"));
 		String shown = text(popup);
-		assertTrue(shown, shown.contains("past"));
+		assertTrue(shown, shown.contains("You already have"));
 	}
 
 	@Test
@@ -802,14 +802,14 @@ public class TargetPopupTest
 		tracker.gain(ATTACK, 100);
 		tracker.runClientThread();
 		tracker.panelText();
-		says("You're past that, you're level 66", text(popup));
+		says("You already have 496.4K XP", text(popup));
 		assertFalse(hasSavedTarget());
 
 		press(find(popup, "Next (67)"));
 		tracker.setXp(ATTACK, Experience.getXpForLevel(67));
 		tracker.runClientThread();
 		tracker.panelText();
-		says("You're past that, you're level 67", text(popup));
+		says("You already have 547.9K XP", text(popup));
 		assertFalse(hasSavedTarget());
 
 		type(popup, "70");

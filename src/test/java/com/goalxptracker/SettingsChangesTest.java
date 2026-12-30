@@ -268,7 +268,7 @@ public class SettingsChangesTest
 		for (String typed : new String[]{"400k", String.valueOf(LEVEL_66)})
 		{
 			assertFalse(tracker.answer(typed));
-			assertEquals("Attack target: You're past that, you're level 66", tracker.promptText);
+			assertEquals("Attack target: You already have 496.2K XP", tracker.promptText);
 		}
 		assertTrue("a space before the m is fine", tracker.answer("2.5 m"));
 	}
@@ -301,7 +301,7 @@ public class SettingsChangesTest
 		maxed.launch().login().pass(1000);
 		maxed.choose(ATTACK, "Set target");
 		assertFalse(maxed.answer("2.5M"));
-		assertEquals("Attack target: You're past that, you're level 126", maxed.promptText);
+		assertEquals("Attack target: You already have 188.884M XP", maxed.promptText);
 
 		final ReplicaTracker last = new ReplicaTracker();
 		last.xp.put(ATTACK, 199_999_999);

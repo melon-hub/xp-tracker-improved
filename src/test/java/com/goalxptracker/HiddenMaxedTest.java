@@ -61,6 +61,20 @@ public class HiddenMaxedTest
 		}
 	}
 
+	/** XP first seen at login is left out of the total, so this has to be counted before. */
+	@Test
+	public void hidden99StillCountsInTheTotalAfterAHop() throws Exception
+	{
+		start(14_000_000, "ONE_BOX");
+		setHideMaxed(true);
+		t.gain(COOKING, 100);
+		t.gain(ATTACK, 5000);
+		t.hop();
+		t.pass(1000);
+		t.gain(COOKING, 100);
+		assertEquals("Gained: 5200", SessionTest.total(t));
+	}
+
 	@Test
 	public void hopDoesNotBringBackALeftOut99() throws Exception
 	{

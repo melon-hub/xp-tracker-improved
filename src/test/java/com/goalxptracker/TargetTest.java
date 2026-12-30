@@ -206,7 +206,7 @@ public class TargetTest
 		assertEquals("Attack target: A level, or total XP like 2.5m", tracker.promptText);
 		for (String[] c : new String[][]{
 			{"60", "You're past that, you're level 66"},
-			{"1000", "You're past that, you're level 66"},
+			{"1000", "You already have 496.2K XP"},
 			{"201m", "The most you can enter is 200M XP"},
 			{"99.5", "Can't read that. Try a level or 2.5m XP"},
 			{"1,00", "Can't read that. Try a level or 2.5m XP"}})

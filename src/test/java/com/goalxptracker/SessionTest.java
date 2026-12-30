@@ -7,6 +7,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import net.runelite.api.Skill;
 import static net.runelite.api.Skill.ATTACK;
+import static net.runelite.api.Skill.COOKING;
+import static net.runelite.api.Skill.MAGIC;
 import static net.runelite.api.Skill.FISHING;
 import static net.runelite.api.Skill.MINING;
 import static net.runelite.api.Skill.STRENGTH;
@@ -14,6 +16,7 @@ import net.runelite.api.WorldType;
 import net.runelite.client.config.Notification;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import org.junit.After;
@@ -80,9 +83,9 @@ public class SessionTest
 		tracker.choose(FISHING, "Add to canvas");
 		tracker.pickCanvasBox(CanvasBox.ONE_BOX);
 		tracker.panelMenu(null, "Reset All");
-		tracker.gain(FISHING, 10);
 		tracker.pickCanvasBox(CanvasBox.CLASSIC);
-		assertFalse("reset, so only trained since", tracker.onCanvas(FISHING));
+		tracker.gain(FISHING, 10);
+		assertFalse("Classic's boxes only come back for a target", tracker.onCanvas(FISHING));
 	}
 
 	@Test
@@ -293,7 +296,7 @@ public class SessionTest
 	}
 
 	@Test
-	public void reachedExactlyMakesWayForTheSkillYouTrain() throws Exception
+	public void reachedExactlyIsGoneAnHourLater() throws Exception
 	{
 		start(CanvasBox.ONE_BOX);
 		tracker.xp.put(ATTACK, 199_999_000);
@@ -305,7 +308,8 @@ public class SessionTest
 		tracker.login();
 		tracker.gain(FISHING, 100);
 		tracker.pass(1000);
-		assertEquals(row(ATTACK).getStatus() + " an hour ago", Arrays.asList(FISHING), drawn(1));
+		assertNull(tracker.plugin.getTarget(ATTACK));
+		assertEquals(Arrays.asList(FISHING), drawn(0));
 	}
 
 	@Test
@@ -688,5 +692,57 @@ public class SessionTest
 		tracker.plugin.updateSkillOrderState(FISHING, 2);
 		tracker.restart();
 		assertEquals(Arrays.asList(FISHING, MINING), tracker.skillsInPanel());
+	}
+
+	/** Such as in the mobile app. The skills in the side panel leave it out, so their total does too. */
+	@Test
+	public void totalLeavesOutXpGainedWhileAway() throws Exception
+	{
+		for (boolean closed : new boolean[]{true, false})
+		{
+			final ReplicaTracker tracker = new ReplicaTracker();
+			tracker.launch().login().pass(1000);
+			tracker.gain(ATTACK, 500);
+			tracker.gain(MAGIC, 300);
+			tracker.panelMenu(MAGIC, "Reset");
+			tracker.autosave();
+			tracker.logout();
+			if (closed)
+			{
+				tracker.launch();
+			}
+			for (Skill skill : new Skill[]{ATTACK, MAGIC, COOKING})
+			{
+				tracker.xp.merge(skill, 100_000, Integer::sum);
+			}
+			tracker.login().pass(1000);
+			assertEquals("Gained: 800", total(tracker));
+			tracker.gain(ATTACK, 20);
+			tracker.gain(COOKING, 30);
+			assertEquals("closed: " + closed, "Gained: 850", total(tracker));
+		}
+	}
+
+	static String total(ReplicaTracker tracker) throws Exception
+	{
+		final String[] found = {null};
+		javax.swing.SwingUtilities.invokeAndWait(() -> findTotal(tracker.panel(), found));
+		return found[0];
+	}
+
+	private static void findTotal(java.awt.Container in, String[] found)
+	{
+		for (java.awt.Component child : in.getComponents())
+		{
+			final String text = child instanceof javax.swing.JLabel ? ((javax.swing.JLabel) child).getText() : null;
+			if (text != null && text.contains("Gained: ") && found[0] == null)
+			{
+				found[0] = text.replaceAll("<[^>]*>", "");
+			}
+			if (child instanceof java.awt.Container)
+			{
+				findTotal((java.awt.Container) child, found);
+			}
+		}
 	}
 }

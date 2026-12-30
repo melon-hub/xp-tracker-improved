@@ -164,7 +164,7 @@ public class ComingBackTest
 				away(back, how);
 				tracker.pass(1000);
 				final String what = how + " at " + back + (goal ? " with a goal" : "");
-				if (back <= 700_000)
+				if (back < 700_000)
 				{
 					shows(what, back, LEVEL_66, 700_000, true);
 				}

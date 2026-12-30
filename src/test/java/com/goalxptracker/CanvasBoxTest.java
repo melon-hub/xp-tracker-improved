@@ -120,8 +120,6 @@ public class CanvasBoxTest
 		// Unless it has a target
 		tracker.typeTarget(HITPOINTS, "75");
 		assertEquals(Arrays.asList(HITPOINTS, STRENGTH, SLAYER), fitted(0));
-		assertEquals(Arrays.asList(HITPOINTS, STRENGTH), fitted(2));
-		assertEquals(Arrays.asList(HITPOINTS), fitted(1));
 		assertEquals(fitted(0), fitted(24));
 	}
 
@@ -154,7 +152,7 @@ public class CanvasBoxTest
 		}
 		final Skill below = first.get(1);
 		tracker.gain(below, 1000);
-		assertEquals(below, fitted(1).get(0));
+		assertEquals(below, fitted(0).get(0));
 	}
 
 	@Test
@@ -183,16 +181,16 @@ public class CanvasBoxTest
 	}
 
 	@Test
-	public void aTargetJustReachedAlwaysHasASpot()
+	public void aTargetJustReachedKeepsItsSpotWhileItsTrained()
 	{
-		tracker.typeTarget(HITPOINTS, "71");
-		tracker.gain(HITPOINTS, 200_000);
-		tracker.gain(STRENGTH, 900_000);
-		assertEquals(Arrays.asList(HITPOINTS, STRENGTH), fitted(0));
-		assertEquals(Arrays.asList(HITPOINTS), fitted(1));
-		tracker.pass(11 * MINUTE);
-		tracker.gain(STRENGTH, 40);
+		tracker.typeTarget(STRENGTH, "71");
+		tracker.gain(STRENGTH, 200_000);
+		tracker.gain(ATTACK, 900_000);
+		assertEquals(Arrays.asList(STRENGTH, ATTACK), fitted(0));
 		assertEquals(Arrays.asList(STRENGTH), fitted(1));
+		tracker.pass(11 * MINUTE);
+		tracker.gain(ATTACK, 40);
+		assertEquals(Arrays.asList(ATTACK), fitted(1));
 	}
 
 	@Test
@@ -660,7 +658,7 @@ public class CanvasBoxTest
 		for (int gained : new int[]{84_000, 1})
 		{
 			// 99 days and some hours, or thousands of days
-			final CanvasRow row = new CanvasRow(FISHING, 0, 0, 199_999_999, true, false, false, 0, 84_000, 188_888_888,
+			final CanvasRow row = new CanvasRow(FISHING, 0, 0, 199_999_999, true, false, false, 0, false, 84_000, 188_888_888,
 				8_888_888, 8_888_888, 888_888, gained, gained == 1 ? 4 : 3_600);
 			final PanelComponent box = new PanelComponent();
 			Dimension size = null;
@@ -853,9 +851,9 @@ public class CanvasBoxTest
 			final int rate = rates[random.nextInt(rates.length)];
 			final int slayerRate = rates[random.nextInt(rates.length)];
 			rows.add(new CanvasRow(FISHING, reached ? end : xp, Experience.getXpForLevel(level), end, goal, reached, random.nextInt(8) == 0,
-				idles[random.nextInt(idles.length)], rate, amounts[random.nextInt(amounts.length)],
+				idles[random.nextInt(idles.length)], random.nextInt(8) == 0, rate, amounts[random.nextInt(amounts.length)],
 				amounts[random.nextInt(amounts.length)], amounts[random.nextInt(amounts.length)], amounts[random.nextInt(3)], rate == 0 ? random.nextInt(2) : rate, rate == 0 ? 88_888 : 3600));
-			rows.add(new CanvasRow(SLAYER, xp, Experience.getXpForLevel(level), end, false, false, false, 0, slayerRate, amounts[random.nextInt(amounts.length)],
+			rows.add(new CanvasRow(SLAYER, xp, Experience.getXpForLevel(level), end, false, false, false, 0, false, slayerRate, amounts[random.nextInt(amounts.length)],
 				amounts[random.nextInt(amounts.length)], amounts[random.nextInt(amounts.length)], amounts[random.nextInt(3)], slayerRate == 0 ? random.nextInt(2) : slayerRate, slayerRate == 0 ? 88_888 : 3600));
 			for (CanvasBox box : new CanvasBox[]{CanvasBox.ONE_BOX, CanvasBox.SLIM_BARS})
 			{
@@ -991,7 +989,10 @@ public class CanvasBoxTest
 		{
 			tracker.gain(ATTACK, 10);
 			tracker.gain(HITPOINTS, 10);
-			tracker.choose(STRENGTH, "Add to canvas");
+			if (session == 0)
+			{
+				tracker.choose(STRENGTH, "Add to canvas");
+			}
 			tracker.typeTarget(FISHING, "75");
 			for (CanvasBox before : new CanvasBox[]{CanvasBox.ONE_BOX, CanvasBox.SLIM_BARS, CanvasBox.ONE_BOX})
 			{

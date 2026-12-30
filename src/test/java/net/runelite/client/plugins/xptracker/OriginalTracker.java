@@ -1,5 +1,6 @@
 package net.runelite.client.plugins.xptracker;
 
+import com.goalxptracker.ReplicaTracker;
 import com.goalxptracker.compare.FakeClock;
 import com.goalxptracker.compare.Tracker;
 import com.google.inject.Injector;
@@ -91,7 +92,12 @@ public class OriginalTracker extends Tracker
 		else if (event instanceof GameTick)
 		{
 			// Swing is held up during these, so new bars are noted after it
+			final boolean loggingIn = loggingIn();
 			plugin.onGameTick((GameTick) event);
+			if (loggingIn && !loggingIn())
+			{
+				skipXpGainedAway();
+			}
 			return;
 		}
 		else if (event instanceof GameStateChanged)
@@ -117,6 +123,35 @@ public class OriginalTracker extends Tracker
 			return;
 		}
 		noteNewBars();
+	}
+
+	private boolean loggingIn()
+	{
+		try
+		{
+			return (int) field("initializeTracker") > 0;
+		}
+		catch (ReflectiveOperationException e)
+		{
+			throw new AssertionError(e);
+		}
+	}
+
+	/** On purpose: RuneLite's total counts XP gained while away at the next XP drop, though its skills leave it out. Ours leaves it out too. */
+	private void skipXpGainedAway()
+	{
+		try
+		{
+			final Field field = XpState.class.getDeclaredField("overall");
+			field.setAccessible(true);
+			final XpStateSingle overall = (XpStateSingle) field.get(field("xpState"));
+			final long now = xp.values().stream().mapToLong(Integer::longValue).sum();
+			overall.setStartXp(overall.getStartXp() + Math.max(0, now - overall.getCurrentXp()));
+		}
+		catch (ReflectiveOperationException e)
+		{
+			throw new AssertionError(e);
+		}
 	}
 
 	/**
@@ -193,6 +228,54 @@ public class OriginalTracker extends Tracker
 		{
 			throw new AssertionError(e);
 		}
+	}
+
+	/** On purpose: a skill added before it's trained has no goal in RuneLite's, so its box says "1, \u221e%, 1". Ours has one from the start. */
+	@Override
+	public Tracker click(Skill skill, String option)
+	{
+		super.click(skill, option);
+		if (option.equals("Add to canvas"))
+		{
+			giveGoal(skill);
+		}
+		return this;
+	}
+
+	/** As when the player adds it, which also works with the option in the skills tab turned off. */
+	public void addBox(Skill skill)
+	{
+		if (!onCanvas(skill))
+		{
+			plugin.addOverlay(skill);
+		}
+		giveGoal(skill);
+	}
+
+	private void giveGoal(Skill skill)
+	{
+		try
+		{
+			final XpState state = (XpState) field("xpState");
+			if (state.isInitialized(skill) && state.getSkillSnapshot(skill).getEndGoalXp() == 0)
+			{
+				state.getSkill(skill).updateGoals(xp.get(skill), varps.getOrDefault(varp(skill, "START"), 0), varps.getOrDefault(varp(skill, "END"), 0));
+				if (skillsInPanel().contains(skill))
+				{
+					redraw(skill, true);
+				}
+			}
+		}
+		catch (ReflectiveOperationException e)
+		{
+			throw new AssertionError(e);
+		}
+	}
+
+	/** On purpose: ours leaves a gap between two long numbers in the side panel, where RuneLite's touch. SidePanelTest checks the gap. */
+	public void spreadStats()
+	{
+		ReplicaTracker.spreadStats(boxes());
 	}
 
 	/** On purpose: RuneLite's goes on saving sessions with saving turned off, to come back once it's on again. Ours clears them. */

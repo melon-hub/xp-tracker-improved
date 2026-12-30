@@ -129,6 +129,12 @@ class XpState
 		}
 	}
 
+	/** Leaves XP gained while logged out out of the total, as it's left out of each skill. */
+	void skipOverallTo(long currentXp)
+	{
+		overall.setStartXp(overall.getStartXp() + Math.max(0, currentXp - overall.getCurrentXp()));
+	}
+
 	void tick(Skill skill, long delta)
 	{
 		final XpStateSingle state = getSkill(skill);

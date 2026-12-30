@@ -392,11 +392,11 @@ public class SettingsPanelTest
 				assertEquals("nothing moves", height, window.panel.getPreferredSize().height);
 			}
 			assertEquals(box, 3, looks.size());
-			assertTrue(spinner.getParent().isVisible());
+			assertTrue(spinner.isEnabled());
 		}
 		click("Classic");
 		canvas();
-		assertFalse("it does nothing for Classic", spinner.getParent().isVisible());
+		assertFalse("it does nothing for Classic", spinner.isEnabled());
 		assertEquals("nothing moves", height, window.panel.getPreferredSize().height);
 	}
 

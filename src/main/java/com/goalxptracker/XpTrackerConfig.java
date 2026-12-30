@@ -83,7 +83,7 @@ public interface XpTrackerConfig extends Config
 		position = 0,
 		keyName = "canvasBox",
 		name = "Box style",
-		description = "One box puts all your skills together, with a full bar for each one that has a target or in-game goal. If none has one, one skill still gets a full bar."
+		description = "One box puts all your skills together, with a full bar for the target you're training. Without one, the skill you're training gets it."
 			+ "<br>Slim bars gives each skill its own thin bar."
 			+ "<br>Classic looks like RuneLite's original, with a box for each skill you add or set a target for.",
 		section = gameScreenSection
@@ -96,9 +96,10 @@ public interface XpTrackerConfig extends Config
 	@ConfigItem(
 		position = 1,
 		keyName = "skillsToShow",
-		name = "Skills to show",
-		description = "The most skills One box and Slim bars show at once. 0 shows them all."
-			+ "<br>The ones you're training go first, starting with those that have a target or in-game goal.",
+		name = "Max targets shown",
+		description = "The most targets One box and Slim bars show at once. 0 shows them all."
+			+ "<br>If there are more, you'll see the ones you're training. Skills you added yourself always show too."
+			+ "<br>With \"Show any skill you train\" on, those skills count as well.",
 		section = gameScreenSection
 	)
 	default int skillsToShow()
@@ -108,6 +109,19 @@ public interface XpTrackerConfig extends Config
 
 	@ConfigItem(
 		position = 2,
+		keyName = "showTrainedSkills",
+		name = "Show any skill you train",
+		description = "One box and Slim bars also show skills you're training that don't have a target."
+			+ "<br>With this off, they only show skills you set a target for or add to the canvas.",
+		section = gameScreenSection
+	)
+	default boolean showTrainedSkills()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		position = 3,
 		keyName = "currentLevelOnIcon",
 		name = "Show current level",
 		description = "Shows your current level in yellow. One box and Classic only show it if the bar covers more than one level.",
@@ -119,7 +133,7 @@ public interface XpTrackerConfig extends Config
 	}
 
 	@ConfigItem(
-		position = 3,
+		position = 4,
 		keyName = "canvasStat1",
 		name = "First stat",
 		description = CANVAS_ACTIONS_HINT,
@@ -131,7 +145,7 @@ public interface XpTrackerConfig extends Config
 	}
 
 	@ConfigItem(
-		position = 4,
+		position = 5,
 		keyName = "canvasStat2",
 		name = "Second stat",
 		description = CANVAS_ACTIONS_HINT,
@@ -143,7 +157,7 @@ public interface XpTrackerConfig extends Config
 	}
 
 	@ConfigItem(
-		position = 5,
+		position = 6,
 		keyName = "skillTabOverlayMenuOptions",
 		name = "Skills tab: Add to canvas",
 		description = "Adds an option to show or hide a skill on the canvas when you right-click it in the skills tab."
@@ -156,7 +170,7 @@ public interface XpTrackerConfig extends Config
 	}
 
 	@ConfigItem(
-		position = 6,
+		position = 7,
 		keyName = "notifyTarget",
 		name = "Notify at target",
 		description = "By default, RuneLite only notifies you while you're in another window."

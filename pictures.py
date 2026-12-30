@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Draws the README pictures: ./gradlew pictures, then saves the moving ones as WebP.
+"""Draws every picture in the README and GALLERY.md, and saves the moving ones as WebP.
+
+  ./pictures.py           draws them
+  ./pictures.py --check   also fails if any is different from the last commit, or isn't drawn by this
 
 RuneLite's plugin page turns every .gif into a text link, but shows .webp. Needs Pillow.
 """
+import io
 import os
 import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -17,8 +22,9 @@ LABEL = 40
 
 
 def frames(gif):
+    """Every frame and how long it shows. A picture that doesn't move has one."""
     with Image.open(gif) as image:
-        return [(frame.convert('RGB'), frame.info['duration']) for frame in ImageSequence.Iterator(image)]
+        return [(frame.convert('RGB'), frame.info.get('duration')) for frame in ImageSequence.Iterator(image)]
 
 
 def runescape_font():
@@ -45,8 +51,28 @@ def top_picture(frame):
     picture.save(gallery / 'hover.png')
 
 
+def out_of_date():
+    """What's wrong with the pictures in the last commit, after drawing them all again."""
+    git = lambda *args: subprocess.run(['git', *args], cwd=here, capture_output=True, check=True).stdout
+    committed = git('ls-tree', '-r', '--name-only', 'HEAD', 'images').decode().split()
+    for name in committed:
+        now = here / name
+        if not now.exists() or now.stat().st_mtime == 0:
+            yield f"{name}: nothing draws this one, so nobody would notice when it's wrong"
+            continue
+        before, after = frames(io.BytesIO(git('show', f'HEAD:{name}'))), frames(now)
+        if [(f.size, f.tobytes(), t) for f, t in before] != [(f.size, f.tobytes(), t) for f, t in after]:
+            yield f'{name}: the plugin looks different now. Look at the new one and commit it'
+    for new in sorted(p.relative_to(here).as_posix() for p in (here / 'images').rglob('*') if p.is_file()):
+        if new not in committed:
+            yield f"{new}: isn't committed"
+
+
 def main():
-    subprocess.run([here / ('gradlew.bat' if os.name == 'nt' else 'gradlew'), '-q', 'pictures'], cwd=here, check=True)
+    for picture in (here / 'images').rglob('*.*'):
+        # Drawing it gives it a new time, so one that keeps this wasn't drawn
+        os.utime(picture, (0, 0))
+    subprocess.run([here / ('gradlew.bat' if os.name == 'nt' else 'gradlew'), '-q', 'pictures', 'gallery'], cwd=here, check=True)
     for gif in sorted(gallery.glob('*.gif')):
         pictures, millis = zip(*frames(gif))
         webp = gif.with_suffix('.webp')
@@ -56,6 +82,10 @@ def main():
             top_picture(pictures[0])
         gif.unlink()
         print(webp.name, len(pictures), 'frames', webp.stat().st_size // 1000, 'KB')
+    if '--check' in sys.argv:
+        problems = list(out_of_date())
+        print('\n'.join(problems) or 'Every picture is up to date')
+        sys.exit(1 if problems else 0)
 
 
 if __name__ == '__main__':

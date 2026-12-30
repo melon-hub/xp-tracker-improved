@@ -134,6 +134,12 @@ class SettingsPreview
 				final int most = config.skillsToShow();
 				return measuring || most <= 0 || most >= rows.size() ? rows : rows.subList(0, most);
 			}
+
+			@Override
+			long getIdle(CanvasRow row)
+			{
+				return 0;
+			}
 		};
 		canvasBox.leaveRoomAfterStats(AFTER_STAT);
 
@@ -204,8 +210,10 @@ class SettingsPreview
 			SettingsPanel.markPicked(button, box == config.canvasBox());
 		});
 		final int most = config.skillsToShow();
-		boxDescription.setText(config.canvasBox() == CanvasBox.CLASSIC || most <= 0 ? config.canvasBox().getDescription()
-			: "Skills you train, up to " + most);
+		boxDescription.setText(config.canvasBox() == CanvasBox.CLASSIC ? config.canvasBox().getDescription()
+			: most > 0 ? "Up to " + most + (config.showTrainedSkills() ? most == 1 ? " skill, plus any you add" : " skills, plus any you add"
+				: most == 1 ? " target, plus skills you add" : " targets, plus skills you add")
+			: config.showTrainedSkills() ? "Skills show up when you train them" : config.canvasBox().getDescription());
 		final List<XpPanelLabel> onCanvas = List.of(config.canvasStat1(), config.canvasStat2());
 		for (int i = 0; i < onCanvas.size(); i++)
 		{
@@ -248,7 +256,7 @@ class SettingsPreview
 			button.setVerticalTextPosition(SwingConstants.BOTTOM);
 			button.setIconTextGap(4);
 			button.setToolTipText(box == CanvasBox.ONE_BOX
-				? "<html>" + box.getDescription() + "<br>Skills with a target or in-game goal get a full bar. If none has one, one skill still gets a full bar.</html>" : box.getDescription());
+				? "<html>" + box.getDescription() + "<br>The target you're training gets a full bar. Without one, the skill you're training gets it.</html>" : box.getDescription());
 			button.addActionListener(e -> configManager.setConfiguration(GoalXpTrackerPlugin.CONFIG_GROUP, "canvasBox", box));
 			boxButtons.put(box, button);
 			buttons.add(button);
@@ -301,9 +309,9 @@ class SettingsPreview
 	private static List<CanvasRow> sampleRows(XpSnapshotSingle fishing)
 	{
 		final List<CanvasRow> rows = new ArrayList<>();
-		rows.add(CanvasRow.of(SKILL, fishing, true, null, false, 0));
-		rows.add(new CanvasRow(Skill.STRENGTH, 1_160_000, 1_096_278, 1_210_421, false, false, false, 0, 8_700, 24_000, 4_200, 2_000, 727, 8_700, 3_600));
-		rows.add(new CanvasRow(Skill.AGILITY, 520_000, 496_254, 547_953, false, false, false, 0, 8_700, 24_000, 2_330, 2_000, 727, 8_700, 3_600));
+		rows.add(CanvasRow.of(SKILL, fishing, true, null, false, 0, false));
+		rows.add(new CanvasRow(Skill.STRENGTH, 1_160_000, 1_096_278, 1_210_421, false, false, false, 0, false, 8_700, 24_000, 4_200, 2_000, 727, 8_700, 3_600));
+		rows.add(new CanvasRow(Skill.AGILITY, 520_000, 496_254, 547_953, false, false, false, 0, false, 8_700, 24_000, 2_330, 2_000, 727, 8_700, 3_600));
 		return rows;
 	}
 

@@ -34,7 +34,7 @@ import org.mockito.Mockito;
 
 /**
  * Draws the pictures for the README from the plugin itself, playing the pretend game the tests use.
- * Run pictures.py for the whole set. It runs this, draws the hover and turns the GIFs into WebP.
+ * Run pictures.py for the whole set. It runs this and Gallery, draws the hover and turns the GIFs into WebP.
  */
 public class Pictures
 {
@@ -49,7 +49,7 @@ public class Pictures
 	private static final int FRAME_MILLIS = 1600;
 
 	private final File folder;
-	private final ReplicaTracker tracker = new ReplicaTracker();
+	private final ReplicaTracker tracker = asInstalled();
 
 	private Pictures(File folder)
 	{
@@ -69,13 +69,17 @@ public class Pictures
 		System.exit(0);
 	}
 
-	/** An hour of Slayer with a Strength target. */
+	/** With the plugin's own settings, or the pictures show something players don't get. The tests start with RuneLite's. */
+	static ReplicaTracker asInstalled()
+	{
+		final ReplicaTracker tracker = new ReplicaTracker();
+		tracker.settings.clear();
+		return tracker;
+	}
+
+	/** An hour of Slayer with a Strength target. The player added the other two skills, as the README says under the picture. */
 	private void canvasBoxes() throws Exception
 	{
-		tracker.settings.put("canvasBox", CanvasBox.ONE_BOX.name());
-		tracker.settings.put("showIntermediateLevels", true);
-		tracker.settings.put("canvasStat1", "XP_HOUR");
-		tracker.settings.put("canvasStat2", "TIME_TO_LEVEL");
 		tracker.xp.put(Skill.STRENGTH, Experience.getXpForLevel(77));
 		tracker.xp.put(Skill.HITPOINTS, 1_423_900);
 		tracker.xp.put(Skill.SLAYER, 846_000);
@@ -96,6 +100,14 @@ public class Pictures
 		tracker.gain(Skill.HITPOINTS, 1);
 		tracker.gain(Skill.SLAYER, 1);
 
+		tracker.pickCanvasBox(CanvasBox.CLASSIC);
+		final BufferedImage classic = tracker.drawCanvas(BACKGROUND);
+		// Without the empty space above the first one and under the last
+		save("classic", tile(classic.getSubimage(0, 3, classic.getWidth(), Math.min(BOX_HEIGHT, classic.getHeight() - 3)), BOX_WIDTH, BOX_HEIGHT));
+		tracker.pickCanvasBox(CanvasBox.ONE_BOX);
+
+		tracker.choose(Skill.HITPOINTS, "Add to canvas");
+		tracker.choose(Skill.SLAYER, "Add to canvas");
 		final BufferedImage oneBox = box();
 		save("one-box", tile(oneBox, BOX_WIDTH, BOX_HEIGHT));
 		final List<BufferedImage> frames = new ArrayList<>();
@@ -104,10 +116,6 @@ public class Pictures
 
 		tracker.pickCanvasBox(CanvasBox.SLIM_BARS);
 		save("slim-bars", tile(box(), BOX_WIDTH, BOX_HEIGHT));
-		tracker.pickCanvasBox(CanvasBox.CLASSIC);
-		final BufferedImage classic = tracker.drawCanvas(BACKGROUND);
-		// Without the empty space above the first one and under the last
-		save("classic", tile(classic.getSubimage(0, 3, classic.getWidth(), Math.min(BOX_HEIGHT, classic.getHeight() - 3)), BOX_WIDTH, BOX_HEIGHT));
 		tracker.pickCanvasBox(CanvasBox.ONE_BOX);
 
 		tracker.pass(4 * 60_000);
@@ -177,8 +185,7 @@ public class Pictures
 	/** The cog, the popup it opens, and the bar colours in it. */
 	private void targets() throws Exception
 	{
-		final ReplicaTracker skills = new ReplicaTracker();
-		skills.settings.put("showIntermediateLevels", true);
+		final ReplicaTracker skills = asInstalled();
 		skills.xp.put(Skill.STRENGTH, Experience.getXpForLevel(77));
 		skills.xp.put(Skill.HITPOINTS, Experience.getXpForLevel(76));
 		skills.xp.put(Skill.SLAYER, 760_000);

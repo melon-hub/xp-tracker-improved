@@ -271,6 +271,11 @@ public abstract class SameAsInParts
 						replica.choose(skill, "Clear target");
 						goals.remove(skill);
 						original.inGameGoal(skill, 0, 0);
+						// On purpose: clearing a target removes its box, unless the player added the skill. RandomPlayTest checks which
+						if (!replica.onCanvas(skill) && original.onCanvas(skill))
+						{
+							original.choose(skill, "Remove from canvas");
+						}
 					}
 					else
 					{
@@ -279,11 +284,10 @@ public abstract class SameAsInParts
 						assertTrue(replica.typeTarget(skill, typed(end)));
 						goals.put(skill, new int[]{active == null ? xp : Math.min(active[0], xp), end});
 						original.inGameGoal(skill, goals.get(skill)[0], end);
-						if (original.onCanvas(skill))
+						if (!original.onCanvas(skill))
 						{
-							original.choose(skill, "Remove from canvas");
+							original.choose(skill, "Add to canvas");
 						}
-						original.choose(skill, "Add to canvas");
 						removed.remove(skill);
 					}
 				}
@@ -320,11 +324,7 @@ public abstract class SameAsInParts
 					{
 						return;
 					}
-					if (String.join(" ", next).matches("restart|toggle|all Reset All"))
-					{
-						removed.clear();
-					}
-					else if (next[0].equals("canvas") || next[next.length - 1].endsWith(" canvas"))
+					if (next[0].equals("canvas") || next[next.length - 1].endsWith(" canvas"))
 					{
 						if (t.onCanvas(about))
 						{

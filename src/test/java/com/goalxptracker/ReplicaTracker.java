@@ -16,6 +16,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 import net.runelite.client.ui.ColorScheme;
+import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.api.Skill;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
@@ -43,6 +44,7 @@ public class ReplicaTracker extends Tracker
 		settings.put("canvasStat2", XpPanelLabel.XP_HOUR.name());
 		settings.put("xpPanelLabel4", XpPanelLabel.ACTIONS_LEFT.name());
 		settings.put("showIntermediateLevels", false);
+		settings.put("showTrainedSkills", true);
 	}
 
 	/** As when it's picked on the settings screen. */
@@ -61,6 +63,15 @@ public class ReplicaTracker extends Tracker
 	}
 
 	/** What the tooltip says with the mouse on this skill's Classic box. */
+	@Override
+	protected void nextFrame()
+	{
+		if (settings.get("canvasBox") != CanvasBox.CLASSIC.name())
+		{
+			plugin.fitCanvasRows(plugin.getCanvasRows());
+		}
+	}
+
 	String classicHover(Skill skill) throws ReflectiveOperationException
 	{
 		final Field field = GoalXpTrackerPlugin.class.getDeclaredField("tooltipManager");
@@ -293,9 +304,26 @@ public class ReplicaTracker extends Tracker
 		return (JLabel) find(panel(), "shrinkAll");
 	}
 
+	/** Gives RuneLite's rows the columns ours have. */
+	public static void spreadStats(Container in)
+	{
+		for (Component child : in.getComponents())
+		{
+			if (child instanceof Container)
+			{
+				spreadStats((Container) child);
+			}
+		}
+		if (in.getLayout() instanceof DynamicGridLayout && in.getComponentCount() == 4)
+		{
+			in.setLayout(new XpInfoBox.StatsLayout());
+		}
+	}
+
 	/** Everything but the button RuneLite's doesn't have. */
 	BufferedImage drawPanelWithoutShrinkAll()
 	{
+		flush();
 		BufferedImage image = drawPanel();
 		JLabel button = shrinkAll();
 		Rectangle at = SwingUtilities.convertRectangle(button.getParent(), button.getBounds(), panel());

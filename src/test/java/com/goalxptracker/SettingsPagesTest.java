@@ -213,7 +213,7 @@ public class SettingsPagesTest
 		settle();
 		click(window, "One box");
 		assertEquals("5", field.getText());
-		assertTrue(spinner.getParent().isVisible());
+		assertTrue(spinner.isEnabled());
 	}
 
 	@Test

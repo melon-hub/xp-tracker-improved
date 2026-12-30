@@ -63,6 +63,10 @@ test {
 	maxParallelForks = Math.min(4, Runtime.runtime.availableProcessors())
 	// With -Pdisplay, PanelWindowTest clicks around in a real window too
 	systemProperty 'java.awt.headless', !project.hasProperty('display')
+	// DocsTest reads these, so it runs again when one changes
+	inputs.files(fileTree('.') { include '*.md', 'runelite-plugin.properties', '.github/**', 'images/**', 'src/**/*.java' })
+	// How long RandomPlayTest plays
+	systemProperties System.properties.findAll { it.key in ['games', 'seed'] }
 }
 
 tasks.register('pictures', JavaExec) {

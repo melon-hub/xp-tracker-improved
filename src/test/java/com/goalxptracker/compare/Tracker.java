@@ -89,7 +89,7 @@ public abstract class Tracker
 	/** This tracker's own time, so two can be played one after the other as if at once. */
 	public long clock = 1_700_000_000_000L;
 	public final Map<Skill, Integer> xp = new EnumMap<>(Skill.class);
-	private final Map<Integer, Integer> varps = new HashMap<>();
+	protected final Map<Integer, Integer> varps = new HashMap<>();
 	private GameState gameState = GameState.LOGIN_SCREEN;
 	private EnumSet<WorldType> worldType = EnumSet.of(WorldType.MEMBERS);
 	private long account = 1;
@@ -398,7 +398,7 @@ public abstract class Tracker
 					}
 					if (a.length == 3)
 					{
-						return null;
+						return a[2] instanceof String ? saved.get(a[0] + "." + a[1] + "." + a[2]) : null;
 					}
 					final Object session = GSON.fromJson(saved.get(a[0] + "." + a[1] + "." + a[2]), (Class<?>) a[3]);
 					if (session != null && !restores(session))
@@ -729,7 +729,7 @@ public abstract class Tracker
 		return this;
 	}
 
-	private static int varp(Skill skill, String end)
+	protected static int varp(Skill skill, String end)
 	{
 		try
 		{
@@ -744,8 +744,14 @@ public abstract class Tracker
 	// What the player does
 
 	/** Right-clicks a skill in the skills tab and returns the options the tracker added. */
+	/** The game draws many times between two clicks. */
+	protected void nextFrame()
+	{
+	}
+
 	public List<String> rightClick(Skill skill)
 	{
+		nextFrame();
 		menu.clear();
 		MenuEntry guide = (MenuEntry) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{MenuEntry.class}, (p, m, a) ->
 		{
@@ -847,6 +853,7 @@ public abstract class Tracker
 
 	private List<JMenuItem> openPanelMenu(Skill skill)
 	{
+		nextFrame();
 		Component where = skill == null ? overallPanel() : ((Container) box(skill)).getComponent(0);
 		JPopupMenu popup = ((JComponent) where).getComponentPopupMenu();
 		for (PopupMenuListener listener : popup.getPopupMenuListeners())
@@ -908,7 +915,8 @@ public abstract class Tracker
 
 	public Container boxes()
 	{
-		return (Container) ((Container) panel().getComponent(0)).getComponent(1);
+		final Container layout = (Container) panel().getComponent(0);
+		return (Container) layout.getComponent(layout.getComponentCount() - 1);
 	}
 
 	public List<Skill> skillsInPanel()
