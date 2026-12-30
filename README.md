@@ -50,7 +50,7 @@ It also adds:
 </tr>
 </table>
 
-[More screenshots](GALLERY.md)
+[More screenshots](GALLERY.md), and a [guide](GUIDE.md) to everything it does
 
 ## Setting a target
 
@@ -60,7 +60,13 @@ Right-click any skill in the skills tab, choose **Set target** and enter a level
 
 In the Settings tab, choose One box, Slim bars or Classic, which is the original RuneLite canvas you already know. Hover over any skill to see more of its stats.
 
-The canvas shows the skills you set a target for. They're there as soon as you log in. To see any other skill, right-click it in the skills tab and choose **Add to canvas**. If you don't want to see one, choose **Remove from canvas**. With One box and Slim bars, you can also turn on "Show any skill you train" in the Settings tab, or set "Max targets shown" to 1 to only see the target you're training.
+The canvas shows the skills you set a target for. They're there as soon as you log in. To see any other skill, right-click it in the skills tab and choose **Add to canvas**. If you don't want to see one, choose **Remove from canvas**. With One box and Slim bars, you can also turn on "Show any skill you train" in the Settings tab, or set "Max targets shown" to 1 to only see the target you're training. In those two styles, hold Shift and right-click a skill on the canvas to change its target, pause it or remove it. A paused skill starts again when you next gain XP.
+
+## XP per hour and time left
+
+These are based on what you're training right now, not your whole session. If you switch to a much faster or slower method, they start again from there and adjust in minutes instead of hours. If you go AFK, an hour away lowers your XP/hr no more than 10 minutes would. A single lamp or quest reward won't push it up either.
+
+Farming and the total at the top of the side panel still average everything since you started, just like the original. On an Agility course, you'll see laps instead of actions once you've finished your first one.
 
 ## Colours and notifications
 

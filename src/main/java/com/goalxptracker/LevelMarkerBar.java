@@ -26,39 +26,28 @@ package com.goalxptracker;
 
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
-import java.text.DecimalFormat;
 import java.util.List;
 import net.runelite.client.ui.overlay.components.ProgressBarComponent;
 
 /**
  * RuneLite's canvas progress bar with lines at the levels between the start and the goal, as many as fit. Levels still
- * to go are lines in the bar's colour, and levels already passed are gaps in the filled part.
+ * to go are lines in the bar's colour, and levels already passed are darker lines in the filled part.
  */
 class LevelMarkerBar extends ProgressBarComponent
 {
 	private static final Color TRANSPARENT = new Color(0, 0, 0, 0);
 
-	/** The same margin RuneLite leaves between the end of the bar and the level. */
-	private static final int LABEL_MARGIN = 4;
-	private static final DecimalFormat PERCENT = new DecimalFormat("0.0");
-
-	private final BarColor color;
+	private final Color color;
 	private final double percent;
 	private final List<Integer> markers;
 
-	private final String left;
-	private final String right;
-
-	LevelMarkerBar(BarColor color, double percent, List<Integer> markers, String left, String right)
+	LevelMarkerBar(Color color, double percent, List<Integer> markers, String left, String right)
 	{
 		this.color = color;
 		this.percent = percent;
 		this.markers = markers;
-		this.left = left;
-		this.right = right;
 		setValue(percent);
 		setLeftLabel(left);
 		setRightLabel(right);
@@ -68,9 +57,9 @@ class LevelMarkerBar extends ProgressBarComponent
 	public Dimension render(Graphics2D graphics)
 	{
 		setBackgroundColor(BarColor.EMPTY);
-		setForegroundColor(color.getColor());
+		setForegroundColor(color);
 		final Dimension size = super.render(graphics);
-		if (markers.isEmpty() && !color.isDarkText())
+		if (markers.isEmpty())
 		{
 			return size;
 		}
@@ -81,29 +70,18 @@ class LevelMarkerBar extends ProgressBarComponent
 		setBackgroundColor(TRANSPARENT);
 		setForegroundColor(TRANSPARENT);
 		super.render(graphics);
-		if (color.isDarkText())
-		{
-			final Graphics2D filledPart = (Graphics2D) graphics.create();
-			filledPart.clipRect(bar.x, bar.y, filled(bar), bar.height);
-			paintBar(filledPart, bar);
-			writeDarkText(filledPart, bar);
-			filledPart.dispose();
-		}
 		return size;
-	}
-
-	private int filled(Rectangle bar)
-	{
-		return (int) (bar.width * Math.min(1, percent / 100));
 	}
 
 	private void paintBar(Graphics2D graphics, Rectangle bar)
 	{
-		final int filled = filled(bar);
+		final int filled = (int) (bar.width * Math.min(1, percent / 100));
 		graphics.setColor(BarColor.EMPTY);
 		graphics.fillRect(bar.x, bar.y, bar.width, bar.height);
-		graphics.setColor(color.getColor());
+		graphics.setColor(color);
 		graphics.fillRect(bar.x, bar.y, filled, bar.height);
+		final Color passed = BarColor.line(BarColor.EMPTY, color);
+		final Color ahead = BarColor.line(color, BarColor.EMPTY);
 		int last = 0;
 		for (int marker : markers)
 		{
@@ -111,21 +89,9 @@ class LevelMarkerBar extends ProgressBarComponent
 			if (x > 0 && x < bar.width && x != filled && x - last >= BarColor.LINE_GAP)
 			{
 				last = x;
-				graphics.setColor(x < filled ? BarColor.EMPTY : color.getColor());
+				graphics.setColor(x < filled ? passed : ahead);
 				graphics.fillRect(bar.x + x, bar.y, 1, bar.height);
 			}
 		}
-	}
-
-	/** Writes RuneLite's text in the same places, but black and without a shadow, which would smudge it. */
-	private void writeDarkText(Graphics2D graphics, Rectangle bar)
-	{
-		final FontMetrics text = graphics.getFontMetrics();
-		final String middle = PERCENT.format(percent) + "%";
-		final int baseline = bar.y + (bar.height - text.getHeight()) / 2 + text.getHeight();
-		graphics.setColor(Color.BLACK);
-		graphics.drawString(left, bar.x + LABEL_MARGIN, baseline);
-		graphics.drawString(middle, bar.x + (bar.width - text.stringWidth(middle)) / 2, baseline);
-		graphics.drawString(right, bar.x + bar.width - text.stringWidth(right) - LABEL_MARGIN, baseline);
 	}
 }

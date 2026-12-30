@@ -72,7 +72,7 @@ class BarColorChoice extends JButton
 	{
 		for (int x = 0; x < bar.width; x++)
 		{
-			graphics.setColor(BarColor.of(skill, color.name(), (double) x / bar.width).getColor());
+			graphics.setColor(BarColor.of(skill, color.name(), (double) x / bar.width));
 			graphics.fillRect(bar.x + x, bar.y, 1, bar.height);
 		}
 	}

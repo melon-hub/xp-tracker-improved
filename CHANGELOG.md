@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+Your XP per hour and time left are now based on what you're training right now, not your whole session. If you switch to a much faster or slower method, they'll adjust in minutes instead of hours.
+
+- Training Agility? You'll now see how many laps you have left and your laps per hour, instead of actions.
+- Going AFK doesn't hurt your XP per hour as much anymore. An hour away lowers it no more than 10 minutes would.
+- You can now pause a skill from your canvas. In 'One box' or 'Slim bars', hold Shift, right-click the skill and choose Pause. It starts again when you next gain XP.
+- The numbers on your bars are now white on every colour, and the level markers are fainter, so they're easier to read.
+
 ## 1.1.0
 
 Canvas styles 'One box' and 'Slim bars' now only show skills you've set a target for or added yourself, so training something else won't make it pop up. If you liked seeing everything you train, turn on "Show any skill you train" in the settings.

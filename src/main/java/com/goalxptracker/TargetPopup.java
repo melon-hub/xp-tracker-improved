@@ -56,7 +56,6 @@ import net.runelite.api.Skill;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.FontManager;
-import net.runelite.client.ui.SkillColor;
 import net.runelite.client.util.QuantityFormatter;
 
 /**
@@ -444,7 +443,7 @@ class TargetPopup extends JPopupMenu
 			final int width = getWidth() - 6;
 			for (int x = 0; x < width; x++)
 			{
-				g.setColor(preset.at((double) x / width));
+				g.setColor(BarColor.of(skill, preset.name(), (double) x / width));
 				g.fillRect(3 + x, 3, 1, 8);
 			}
 			g.setColor(isInUse() ? ColorScheme.BRAND_ORANGE : ColorScheme.MEDIUM_GRAY_COLOR);
@@ -481,7 +480,13 @@ class TargetPopup extends JPopupMenu
 
 		Color getFill()
 		{
-			return color == null ? SkillColor.find(skill).getColor() : color;
+			return shown(color);
+		}
+
+		/** As the bar shows it, which can be a little lighter or darker than what was picked. */
+		Color shown(Color picked)
+		{
+			return BarColor.of(skill, picked == null ? null : BarColor.save(picked), 0);
 		}
 
 		@Override
@@ -528,7 +533,7 @@ class TargetPopup extends JPopupMenu
 		@Override
 		Color getFill()
 		{
-			return isInUse() ? getPickedColor() : super.getFill();
+			return isInUse() ? shown(getPickedColor()) : ColorScheme.DARKER_GRAY_COLOR;
 		}
 
 		@Override

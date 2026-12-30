@@ -53,6 +53,9 @@ class XpSaveSingle
 	int xpGainedSinceReset;
 	@SerializedName("t")
 	long time; // ms
+	/** See {@link RecentRate#save}. */
+	@SerializedName("r")
+	int[] recent;
 }
 
 class XpSaveSerializer implements Serializer<XpSave>

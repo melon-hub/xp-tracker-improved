@@ -30,6 +30,7 @@ import java.util.Arrays;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.Client;
 import net.runelite.api.Experience;
 
 @Slf4j
@@ -64,9 +65,23 @@ class XpStateSingle
 	@Setter
 	private boolean compactView;
 
+	/** Null unless Agility is trained on a course. */
+	@Getter
+	@Setter
+	private AgilityLaps laps;
+
+	/** Null when the XP/hr is an average since the last reset, like RuneLite's. */
+	private RecentRate recent;
+
 	XpStateSingle(long startXp)
 	{
 		this.startXp = startXp;
+	}
+
+	XpStateSingle(long startXp, RecentRate recent)
+	{
+		this(startXp);
+		this.recent = recent;
 	}
 
 	long getCurrentXp()
@@ -81,7 +96,7 @@ class XpStateSingle
 
 	private int getActionsHr()
 	{
-		return toHourly(actionsSinceReset);
+		return toHourly(isRecent() ? recent.getDrops() : actionsSinceReset);
 	}
 
 	private int toHourly(int value)
@@ -89,8 +104,24 @@ class XpStateSingle
 		return (int) ((1.0 / (getTimeElapsedInSeconds() / 3600.0)) * value);
 	}
 
+	private boolean isRecent()
+	{
+		return recent != null && recent.isReady();
+	}
+
+	/** The XP that was gained in {@link #getTimeElapsedInSeconds}. */
+	private int getRateXp()
+	{
+		return isRecent() ? recent.getXp() : xpGainedSinceReset;
+	}
+
 	private long getTimeElapsedInSeconds()
 	{
+		if (isRecent())
+		{
+			return recent.getSeconds();
+		}
+
 		// If the skill started just now, we can divide by near zero, this results in odd behavior.
 		// To prevent that, pretend the skill has been active for a minute (60 seconds)
 		// This will create a lower estimate for the first minute,
@@ -139,8 +170,9 @@ class XpStateSingle
 	private long getSecondsTillLevel()
 	{
 		long seconds = getTimeElapsedInSeconds();
+		int xpGained = getRateXp();
 
-		if (seconds <= 0 || xpGainedSinceReset <= 0)
+		if (seconds <= 0 || xpGained <= 0)
 		{
 			return -1;
 		}
@@ -148,7 +180,7 @@ class XpStateSingle
 		// formula is xpRemaining / xpPerSecond
 		// xpPerSecond being xpGained / seconds
 		// This can be simplified so division is only done once and we can work in whole numbers!
-		return (getXpRemaining() * seconds) / xpGainedSinceReset;
+		return (getXpRemaining() * seconds) / xpGained;
 	}
 
 	private String getTimeTillLevel(XpGoalTimeType goalTimeType)
@@ -175,7 +207,7 @@ class XpStateSingle
 
 	int getXpHr()
 	{
-		return toHourly(xpGainedSinceReset);
+		return toHourly(getRateXp());
 	}
 
 	void resetPerHour()
@@ -188,6 +220,23 @@ class XpStateSingle
 		xpGainedSinceReset = 0;
 		lastChangeMillis = System.currentTimeMillis();
 		setSkillTime(0);
+		if (laps != null)
+		{
+			laps.resetPerHour();
+		}
+		if (recent != null)
+		{
+			recent = new RecentRate();
+		}
+	}
+
+	void finishLap(Courses course, Client client)
+	{
+		if (laps == null || laps.getCourse() != course)
+		{
+			laps = new AgilityLaps(course);
+		}
+		laps.finish(client, skillTime);
 	}
 
 	boolean update(long currentXp)
@@ -226,6 +275,10 @@ class XpStateSingle
 		// Calculate experience gained
 		xpGainedSinceReset = (int) (currentXp - (startXp + xpGainedBeforeReset));
 		lastChangeMillis = System.currentTimeMillis();
+		if (recent != null)
+		{
+			recent.add(actionExp, skillTime);
+		}
 
 		return true;
 	}
@@ -267,17 +320,18 @@ class XpStateSingle
 	XpSnapshotSingle snapshot()
 	{
 		return XpSnapshotSingle.builder()
-			.xpGainedSinceReset(xpGainedSinceReset)
-			.secondsSinceReset(getTimeElapsedInSeconds())
+			.rateXp(getRateXp())
+			.rateSeconds(getTimeElapsedInSeconds())
 			.startLevel(Experience.getLevelForXp(startLevelExp))
 			.endLevel(Experience.getLevelForXp(endLevelExp))
 			.xpGainedInSession(getTotalXpGained())
 			.xpRemainingToGoal(getXpRemaining())
 			.xpPerHour(getXpHr())
 			.skillProgressToGoal(getSkillProgress())
-			.actionsInSession(actions)
-			.actionsRemainingToGoal(getActionsRemaining())
-			.actionsPerHour(getActionsHr())
+			.lapXp(laps == null ? 0 : laps.getLapXp())
+			.actionsInSession(laps == null ? actions : laps.getDone())
+			.actionsRemainingToGoal(laps == null ? getActionsRemaining() : AgilityLaps.count(getXpRemaining(), laps.getLapXp()))
+			.actionsPerHour(laps == null ? getActionsHr() : laps.getPerHour())
 			.timeTillGoal(getTimeTillLevel(XpGoalTimeType.DAYS))
 			.timeTillGoalHours(getTimeTillLevel(XpGoalTimeType.HOURS))
 			.timeTillGoalShort(getTimeTillLevel(XpGoalTimeType.SHORT))
@@ -294,6 +348,7 @@ class XpStateSingle
 		save.xpGainedBeforeReset = xpGainedBeforeReset;
 		save.xpGainedSinceReset = xpGainedSinceReset;
 		save.time = skillTime;
+		save.recent = recent == null ? null : recent.save();
 		return save;
 	}
 
@@ -303,5 +358,9 @@ class XpStateSingle
 		xpGainedBeforeReset = save.xpGainedBeforeReset;
 		xpGainedSinceReset = save.xpGainedSinceReset;
 		skillTime = save.time;
+		if (recent != null)
+		{
+			recent.restore(save.recent, skillTime);
+		}
 	}
 }

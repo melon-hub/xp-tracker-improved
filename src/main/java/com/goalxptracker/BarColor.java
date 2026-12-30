@@ -25,16 +25,15 @@
 package com.goalxptracker;
 
 import java.awt.Color;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
-import lombok.Value;
 import net.runelite.api.Skill;
 import net.runelite.client.ui.SkillColor;
 
 /**
- * The colour of a skill's bar, wherever it's drawn: RuneLite's own, or one picked by the player.
+ * The colour of a skill's bar and its level lines, wherever they're drawn: RuneLite's own, or one picked by the player.
  */
-@Value
-class BarColor
+final class BarColor
 {
 	static final Color EMPTY = new Color(61, 56, 49);
 	private static final Pattern SAVED = Pattern.compile("#[0-9A-Fa-f]{6}");
@@ -42,27 +41,45 @@ class BarColor
 	static final int LINE_GAP = 5;
 	/** The least contrast a picked colour may have with the empty part. RuneLite's own colours are left alone, though some have less. */
 	private static final double MIN_CONTRAST = 1.7;
-	/** Text is black on a picked colour whose contrast with white is below this. */
-	private static final double MIN_TEXT_CONTRAST = 3;
+	/** The least contrast a picked colour may have with the white text on it. */
+	static final double MIN_TEXT_CONTRAST = 2.2;
+	/** The contrast between a level line and the bar behind it. The same on every colour, and low enough to read the text on top. */
+	static final double LINE_CONTRAST = 2.5;
 
-	Color color;
-	/** Whether the text on the filled part is black. Always false for RuneLite's own colours, so they look as they do in its tracker. */
-	boolean darkText;
+	private BarColor()
+	{
+	}
 
 	/**
 	 * @param saved what {@link #save} made, the name of a {@link DefaultBarColor}, or null for RuneLite's own
 	 * @param progress how far to the goal, from 0 to 1
 	 */
-	static BarColor of(Skill skill, String saved, double progress)
+	static Color of(Skill skill, String saved, double progress)
 	{
 		final DefaultBarColor preset = DefaultBarColor.find(saved);
 		final Color picked = preset != null ? preset.at(progress) : load(saved);
 		if (picked == null)
 		{
-			return new BarColor(SkillColor.find(skill).getColor(), false);
+			return SkillColor.find(skill).getColor();
 		}
-		final Color visible = visible(picked);
-		return new BarColor(visible, contrast(Color.WHITE, visible) < MIN_TEXT_CONTRAST);
+		return readable(visible(picked));
+	}
+
+	/**
+	 * The colour of a level line: as much of the wanted colour as it takes to stand out from what's behind it.
+	 */
+	static Color line(Color wanted, Color behind)
+	{
+		final Predicate<Color> standsOut = line -> contrast(line, behind) >= LINE_CONTRAST;
+		final Color line = mixUntil(behind, wanted, standsOut);
+		// Dark skill colours don't stand out from the empty part by themselves, so those get some white.
+		return standsOut.test(line) || luminance(wanted) < luminance(behind) ? line : mixUntil(wanted, Color.WHITE, standsOut);
+	}
+
+	/** Mixes in just enough black to read the white text on it. */
+	private static Color readable(Color color)
+	{
+		return mixUntil(color, Color.BLACK, mixed -> contrast(Color.WHITE, mixed) >= MIN_TEXT_CONTRAST);
 	}
 
 	static String save(Color color)
@@ -79,15 +96,21 @@ class BarColor
 	/** Mixes in just enough white to stand out from the empty part of the bar. */
 	private static Color visible(Color color)
 	{
-		for (int white = 0; white < 100; white++)
+		return mixUntil(color, Color.WHITE, mixed -> luminance(mixed) > luminance(EMPTY) && contrast(mixed, EMPTY) >= MIN_CONTRAST);
+	}
+
+	/** Mixes in just enough of the second colour, or all of it when it's never enough. */
+	private static Color mixUntil(Color from, Color to, Predicate<Color> enough)
+	{
+		for (int percent = 0; percent <= 100; percent++)
 		{
-			final Color mixed = mix(color, Color.WHITE, white / 100d);
-			if (luminance(mixed) > luminance(EMPTY) && contrast(mixed, EMPTY) >= MIN_CONTRAST)
+			final Color mixed = mix(from, to, percent / 100d);
+			if (enough.test(mixed))
 			{
 				return mixed;
 			}
 		}
-		return Color.WHITE;
+		return to;
 	}
 
 	static Color mix(Color from, Color to, double amount)

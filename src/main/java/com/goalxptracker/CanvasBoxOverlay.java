@@ -105,6 +105,7 @@ class CanvasBoxOverlay extends Overlay
 	private Set<Skill> fullBars = Set.of();
 	private Skill menuSkill;
 	private String menuSetTarget;
+	private boolean menuPause;
 	/** Where the top skill's two stats are, so the settings preview can make them clickable. An empty stat has no width. */
 	@Getter(AccessLevel.PACKAGE)
 	private final Rectangle[] statSpots = {new Rectangle(), new Rectangle()};
@@ -242,22 +243,10 @@ class CanvasBoxOverlay extends Overlay
 		noteRoom(row, BOX_LEFT, right, y + 13);
 
 		final Rectangle bar = new Rectangle(BOX_LEFT, y + 17, right - BOX_LEFT, 14);
-		final BarColor color = barColor(row);
-		drawBar(graphics, row, bar, color.getColor(), true);
-		drawBarText(graphics, row, bar, row.isResting() ? QUIET : Color.WHITE);
-		if (color.isDarkText())
-		{
-			// Repaint the filled part to cover the white text, before writing it in black.
-			final Graphics2D filledPart = (Graphics2D) graphics.create();
-			filledPart.clipRect(bar.x, bar.y, (int) (bar.width * row.getProgress()), bar.height);
-			drawBar(filledPart, row, bar, color.getColor(), true);
-			drawBarText(filledPart, row, bar, Color.BLACK);
-			filledPart.dispose();
-		}
-	}
-
-	private void drawBarText(Graphics2D graphics, CanvasRow row, Rectangle bar, Color color)
-	{
+		final Color barColor = barColor(row);
+		drawBar(graphics, row, bar, barColor);
+		drawLevelLines(graphics, row, bar, BarColor.line(EMPTY_BAR, barColor), BarColor.line(barColor, EMPTY_BAR));
+		final Color color = row.isResting() ? QUIET : Color.WHITE;
 		final int baseline = bar.y + 13;
 		draw(graphics, String.valueOf(row.getStartLevel()), bar.x + 3, baseline, color);
 		draw(graphics, row.getPercent(), bar.x + bar.width / 2 - graphics.getFontMetrics().stringWidth(row.getPercent()) / 2, baseline, color);
@@ -272,7 +261,7 @@ class CanvasBoxOverlay extends Overlay
 		final String level = row.getGoalLabel() + " in ";
 
 		drawIcon(graphics, row, true, BOX_ICON, y + SMALL_HEIGHT / 2);
-		drawBar(graphics, row, new Rectangle(BOX_LEFT, y + 13, right - BOX_LEFT, 2), barColor(row).getColor(), false);
+		drawBar(graphics, row, new Rectangle(BOX_LEFT, y + 13, right - BOX_LEFT, 2), barColor(row));
 		drawStats(graphics, row, stats, BOX_LEFT, right - afterStat, y + 12, QUIET);
 		final int levelRight = right - afterStat - font.stringWidth(stats[1]);
 		if (config.canvasStat2() == XpPanelLabel.TIME_TO_LEVEL
@@ -291,7 +280,9 @@ class CanvasBoxOverlay extends Overlay
 			drawBackground(graphics, y, new Dimension(boxWidth, SLIM_HEIGHT));
 			drawIcon(graphics, row, true, SLIM_LEFT / 2, y + SLIM_HEIGHT / 2);
 			final Rectangle bar = new Rectangle(SLIM_LEFT, y + 17, boxWidth - SLIM_LEFT - 3, 4);
-			drawBar(graphics, row, bar, barColor(row).getColor(), true);
+			drawBar(graphics, row, bar, barColor(row));
+			// There's no text on this bar, so its lines don't have to be fainter.
+			drawLevelLines(graphics, row, bar, EMPTY_BAR, barColor(row));
 			drawSlimText(graphics, row, bar.x + 3, bar.x + bar.width - 3, y + 14);
 			y += SLIM_HEIGHT + 1;
 			bottoms.add(y);
@@ -384,14 +375,14 @@ class CanvasBoxOverlay extends Overlay
 		graphics.setComposite(before);
 	}
 
-	private BarColor barColor(CanvasRow row)
+	private Color barColor(CanvasRow row)
 	{
-		return row.isReached() ? new BarColor(REACHED_BAR, false)
-			: row.isResting() ? new BarColor(RESTING_BAR, false)
+		return row.isReached() ? REACHED_BAR
+			: row.isResting() ? RESTING_BAR
 			: plugin.getBarColor(row.getSkill(), row.getProgress());
 	}
 
-	private void drawBar(Graphics2D graphics, CanvasRow row, Rectangle bar, Color color, boolean levelLines)
+	private void drawBar(Graphics2D graphics, CanvasRow row, Rectangle bar, Color color)
 	{
 		final int filled = (int) (bar.width * row.getProgress());
 		graphics.setColor(BAR_EDGE);
@@ -400,18 +391,23 @@ class CanvasBoxOverlay extends Overlay
 		graphics.fill(bar);
 		graphics.setColor(color);
 		graphics.fillRect(bar.x, bar.y, filled, bar.height);
-		if (!levelLines || !config.showIntermediateLevels() || row.isReached())
+	}
+
+	private void drawLevelLines(Graphics2D graphics, CanvasRow row, Rectangle bar, Color passed, Color ahead)
+	{
+		if (!config.showIntermediateLevels() || row.isReached())
 		{
 			return;
 		}
 
+		final int filled = (int) (bar.width * row.getProgress());
 		int last = 0;
 		for (int level = row.getStartLevel() + 1; level <= Experience.MAX_VIRT_LEVEL && Experience.getXpForLevel(level) < row.getGoalXp(); level++)
 		{
 			final int x = (int) ((long) bar.width * (Experience.getXpForLevel(level) - row.getStartXp()) / (row.getGoalXp() - row.getStartXp()));
 			if (x - last >= BarColor.LINE_GAP && x != filled)
 			{
-				graphics.setColor(x < filled ? EMPTY_BAR : color);
+				graphics.setColor(x < filled ? passed : ahead);
 				graphics.fillRect(bar.x + x, bar.y, 1, bar.height);
 				last = x;
 			}
@@ -422,13 +418,6 @@ class CanvasBoxOverlay extends Overlay
 	{
 		if (text.isEmpty())
 		{
-			return;
-		}
-		if (color == Color.BLACK)
-		{
-			// No shadow, because it smudges black text.
-			graphics.setColor(color);
-			graphics.drawString(text, x, y);
 			return;
 		}
 		final TextComponent component = new TextComponent();
@@ -452,7 +441,7 @@ class CanvasBoxOverlay extends Overlay
 		{
 			return;
 		}
-		updateMenu(row.getSkill());
+		updateMenu(row.getSkill(), !row.isPaused());
 		tooltipManager.add(details(details, row, config));
 	}
 
@@ -482,11 +471,11 @@ class CanvasBoxOverlay extends Overlay
 		return bottoms.isEmpty() ? null : drawn.get(drawn.size() - 1);
 	}
 
-	private void updateMenu(Skill skill)
+	private void updateMenu(Skill skill, boolean canPause)
 	{
 		final String setTarget = !plugin.canSetTarget(skill) ? null
 			: plugin.getTarget(skill) == null ? GoalXpTrackerPlugin.MENUOP_SET_TARGET : GoalXpTrackerPlugin.MENUOP_CHANGE_TARGET;
-		if (skill == menuSkill && Objects.equals(setTarget, menuSetTarget))
+		if (skill == menuSkill && Objects.equals(setTarget, menuSetTarget) && canPause == menuPause)
 		{
 			return;
 		}
@@ -496,13 +485,23 @@ class CanvasBoxOverlay extends Overlay
 			{
 				removeMenuEntry(MenuAction.RUNELITE_OVERLAY, menuSetTarget, menuSkill.getName());
 			}
+			if (menuPause)
+			{
+				removeMenuEntry(MenuAction.RUNELITE_OVERLAY, GoalXpTrackerPlugin.MENUOP_PAUSE, menuSkill.getName());
+			}
 			removeMenuEntry(MenuAction.RUNELITE_OVERLAY, GoalXpTrackerPlugin.MENUOP_REMOVE_CANVAS_TRACKER, menuSkill.getName());
 		}
 		menuSkill = skill;
 		menuSetTarget = setTarget;
+		menuPause = canPause;
 		if (setTarget != null)
 		{
 			addMenuEntry(MenuAction.RUNELITE_OVERLAY, setTarget, skill.getName(), e -> plugin.promptTarget(skill));
+		}
+		// No option to unpause, because the next XP drop does that
+		if (canPause)
+		{
+			addMenuEntry(MenuAction.RUNELITE_OVERLAY, GoalXpTrackerPlugin.MENUOP_PAUSE, skill.getName(), e -> plugin.pauseSkill(skill, true));
 		}
 		addMenuEntry(MenuAction.RUNELITE_OVERLAY, GoalXpTrackerPlugin.MENUOP_REMOVE_CANVAS_TRACKER, skill.getName(), e -> plugin.removeOverlay(skill));
 	}

@@ -57,10 +57,13 @@ class CanvasRow
 	/** Integer.MAX_VALUE when it's unknown. */
 	int actionsLeft;
 	int actionsDone;
+	/** Integer.MAX_VALUE when it's unknown. */
 	int actionsPerHour;
+	/** Above 0 when the actions are laps of an Agility course. */
+	double lapXp;
 	/** The time left is worked out from these two, because XP/hr is rounded. */
-	int xpGainedSinceReset;
-	long secondsSinceReset;
+	int rateXp;
+	long rateSeconds;
 
 	static CanvasRow of(Skill skill, XpSnapshotSingle snapshot, boolean target, Target passed, boolean paused, long idle, boolean waiting)
 	{
@@ -83,8 +86,8 @@ class CanvasRow
 			showPassed ? passed.getStartXp() : start, showPassed ? passed.getEndXp() : end,
 			goal || showPassed, showPassed || target && xp >= end, paused, idle, waiting,
 			snapshot.getXpPerHour(), snapshot.getXpGainedInSession(), actionsLeft,
-			snapshot.getActionsInSession(), snapshot.getActionsPerHour(),
-			snapshot.getXpGainedSinceReset(), snapshot.getSecondsSinceReset());
+			snapshot.getActionsInSession(), snapshot.getActionsPerHour(), snapshot.getLapXp(),
+			snapshot.getRateXp(), snapshot.getRateSeconds());
 	}
 
 	int getLevel()
@@ -186,7 +189,8 @@ class CanvasRow
 	String getStat(XpPanelLabel stat, boolean words)
 	{
 		// XP per hit varies too much to count actions, so RuneLite's side panel leaves these out for combat skills too.
-		if (stat.isActions() && (XpInfoBox.isCombatSkill(skill) || (stat == XpPanelLabel.ACTIONS_LEFT ? actionsLeft == Integer.MAX_VALUE : actionsDone == 0)))
+		if (stat.isActions() && (XpInfoBox.isCombatSkill(skill) || actionsDone == 0 && stat != XpPanelLabel.ACTIONS_LEFT
+			|| (stat == XpPanelLabel.ACTIONS_LEFT ? actionsLeft : stat == XpPanelLabel.ACTIONS_HOUR ? actionsPerHour : 0) == Integer.MAX_VALUE))
 		{
 			return "";
 		}
@@ -201,14 +205,24 @@ class CanvasRow
 			case XP_LEFT:
 				return amount(goalXp - xp) + (words ? " left" : "");
 			case ACTIONS_LEFT:
-				return amount(actionsLeft) + (words ? " acts" : "");
+				return amount(actionsLeft) + (words ? unit(actionsLeft) : "") + (isLaps() ? " left" : "");
 			case ACTIONS_HOUR:
-				return amount(actionsPerHour) + (words ? " acts" : "") + "/hr";
+				return amount(actionsPerHour) + (words ? unit(actionsPerHour) : "") + "/hr";
 			case ACTIONS_DONE:
 				return amount(actionsDone) + (words ? " done" : "");
 			default:
 				return "";
 		}
+	}
+
+	boolean isLaps()
+	{
+		return lapXp > 0;
+	}
+
+	private String unit(int amount)
+	{
+		return !isLaps() ? " acts" : amount == 1 ? " lap" : " laps";
 	}
 
 	/** Whether the status goes in place of the first stat, because it has reached its target, is paused or is idle. */
@@ -230,11 +244,11 @@ class CanvasRow
 
 	private String timeTo(int goal)
 	{
-		if (xpGainedSinceReset <= 0)
+		if (rateXp <= 0)
 		{
 			return "\u221e";
 		}
-		final long seconds = Math.max(0, goal - xp) * secondsSinceReset / xpGainedSinceReset;
+		final long seconds = Math.max(0, goal - xp) * rateSeconds / rateXp;
 		final long minutes = seconds / 60;
 		final long hours = minutes / 60;
 		final long days = hours / 24;
@@ -270,9 +284,10 @@ class CanvasRow
 	{
 		final List<String[]> lines = new ArrayList<>();
 		final int nextLevel = getLevel() + 1;
+		final boolean levelFirst = nextLevel <= Experience.MAX_VIRT_LEVEL && Experience.getXpForLevel(nextLevel) < goalXp;
 		if (!reached)
 		{
-			if (nextLevel <= Experience.MAX_VIRT_LEVEL && Experience.getXpForLevel(nextLevel) < goalXp)
+			if (levelFirst)
 			{
 				lines.add(new String[]{"Level " + nextLevel + " in", timeTo(Experience.getXpForLevel(nextLevel))});
 			}
@@ -283,13 +298,17 @@ class CanvasRow
 		lines.add(new String[]{"XP/hr", QuantityFormatter.formatNumber(xpPerHour)});
 		if (!reached && actionsLeft != Integer.MAX_VALUE && !XpInfoBox.isCombatSkill(skill))
 		{
-			lines.add(new String[]{"Actions left", QuantityFormatter.formatNumber(actionsLeft)});
+			if (levelFirst && isLaps())
+			{
+				lines.add(new String[]{"Laps to " + nextLevel, QuantityFormatter.formatNumber(AgilityLaps.count(Experience.getXpForLevel(nextLevel) - xp, lapXp))});
+			}
+			lines.add(new String[]{!isLaps() ? "Actions left" : levelFirst ? "Laps to " + getGoalLabel() : "Laps left", QuantityFormatter.formatNumber(actionsLeft)});
 		}
 		for (XpPanelLabel stat : new XpPanelLabel[]{XpPanelLabel.ACTIONS_HOUR, XpPanelLabel.ACTIONS_DONE})
 		{
 			if ((config.canvasStat1() == stat || config.canvasStat2() == stat) && !getStat(stat, false).isEmpty())
 			{
-				lines.add(new String[]{stat.getName(), QuantityFormatter.formatNumber(stat == XpPanelLabel.ACTIONS_HOUR ? actionsPerHour : actionsDone)});
+				lines.add(new String[]{XpPanelLabel.inLaps(stat.getName(), isLaps()), QuantityFormatter.formatNumber(stat == XpPanelLabel.ACTIONS_HOUR ? actionsPerHour : actionsDone)});
 			}
 		}
 		return lines;

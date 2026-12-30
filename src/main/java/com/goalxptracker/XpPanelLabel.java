@@ -56,6 +56,17 @@ public enum XpPanelLabel
 		return this == ACTIONS_LEFT || this == ACTIONS_HOUR || this == ACTIONS_DONE;
 	}
 
+	/** Says laps instead of actions on an Agility course. */
+	static String inLaps(String words, boolean laps)
+	{
+		return laps ? words.replace("Actions", "Laps") : words;
+	}
+
+	String getKey(XpSnapshotSingle snapshot)
+	{
+		return this == ACTIONS_LEFT && snapshot.getLapXp() > 0 ? "Laps Left" : inLaps(key, snapshot.getLapXp() > 0);
+	}
+
 	@Override
 	public String toString()
 	{
@@ -65,7 +76,7 @@ public enum XpPanelLabel
 	private static String format(int val)
 	{
 		// actions remaining uses Integer.MAX_VALUE if the action history isn't initialized, which can happen
-		// from restoring a save.
+		// from restoring a save. So does laps per hour until the second lap.
 		return val == Integer.MAX_VALUE ? "N/A" : QuantityFormatter.quantityToRSDecimalStack(val, true);
 	}
 }
