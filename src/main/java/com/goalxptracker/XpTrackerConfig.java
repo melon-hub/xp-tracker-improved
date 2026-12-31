@@ -98,10 +98,8 @@ public interface XpTrackerConfig extends Config
 	@ConfigItem(
 		position = 1,
 		keyName = "skillsToShow",
-		name = "<html>Max targets shown<br><font color=#a5a5a5>0 = all</font>",
-		description = "The most targets One box and Slim bars show at once."
-			+ "<br>The ones you're training come first. Skills you added yourself always show too."
-			+ "<br>With \"Show any skill you train\" on, those skills count as well.",
+		name = "<html>Max skills shown<br><font color=#a5a5a5>0 = all</font>",
+		description = "The most skills One box and Slim bars show at once. The ones you're training come first.",
 		section = gameScreenSection
 	)
 	default int skillsToShow()
@@ -111,6 +109,33 @@ public interface XpTrackerConfig extends Config
 
 	@ConfigItem(
 		position = 2,
+		keyName = "idleAfter",
+		name = "<html>Show as idle after<br><font color=#a5a5a5>0 = off</font>",
+		description = "Turns a skill grey and moves it down when you haven't gained XP for this many minutes. Only in One box and Slim bars.",
+		section = gameScreenSection
+	)
+	@Units(Units.MINUTES)
+	default int idleAfter()
+	{
+		return 3;
+	}
+
+	@ConfigItem(
+		position = 3,
+		keyName = "hideAfter",
+		name = "<html>Hide if idle for<br><font color=#a5a5a5>0 = off</font>",
+		description = "Takes a skill off the canvas when you haven't gained XP for this many minutes."
+			+ "<br>It comes back when you train it, and you keep its target.",
+		section = gameScreenSection
+	)
+	@Units(Units.MINUTES)
+	default int hideAfter()
+	{
+		return 10;
+	}
+
+	@ConfigItem(
+		position = 4,
 		keyName = "showTrainedSkills",
 		name = "Show any skill you train",
 		description = "One box and Slim bars also show skills you're training that don't have a target."
@@ -123,7 +148,7 @@ public interface XpTrackerConfig extends Config
 	}
 
 	@ConfigItem(
-		position = 3,
+		position = 5,
 		keyName = "currentLevelOnIcon",
 		name = "Show current level",
 		description = "Shows your current level in yellow. One box and Classic only show it if the bar covers more than one level.",
@@ -135,7 +160,7 @@ public interface XpTrackerConfig extends Config
 	}
 
 	@ConfigItem(
-		position = 4,
+		position = 6,
 		keyName = "canvasStat1",
 		name = "First stat",
 		description = CANVAS_ACTIONS_HINT,
@@ -147,7 +172,7 @@ public interface XpTrackerConfig extends Config
 	}
 
 	@ConfigItem(
-		position = 5,
+		position = 7,
 		keyName = "canvasStat2",
 		name = "Second stat",
 		description = CANVAS_ACTIONS_HINT,
@@ -159,7 +184,7 @@ public interface XpTrackerConfig extends Config
 	}
 
 	@ConfigItem(
-		position = 6,
+		position = 8,
 		keyName = "skillTabOverlayMenuOptions",
 		name = "Skills tab: Add to canvas",
 		description = "Adds an option to show or hide a skill on the canvas when you right-click it in the skills tab."
@@ -172,7 +197,7 @@ public interface XpTrackerConfig extends Config
 	}
 
 	@ConfigItem(
-		position = 7,
+		position = 9,
 		keyName = "notifyTarget",
 		name = "Notify at target",
 		description = "Sends a RuneLite notification when you reach a target."
@@ -312,26 +337,14 @@ public interface XpTrackerConfig extends Config
 		position = 14,
 		keyName = "resetSkillRateAfter",
 		name = "<html>Reset XP/hr if idle<br><font color=#a5a5a5>0 = off</font>",
-		description = "Starts a skill's XP/hr again after this many minutes without XP, including time logged out.",
+		description = "Starts a skill's XP/hr again when you come back after this many minutes without XP, including time logged out."
+			+ "<br>It doesn't do this for Farming or bird houses, because the wait is part of those.",
 		section = pausingSection
 	)
 	@Units(Units.MINUTES)
 	default int resetSkillRateAfter()
 	{
-		return 0;
-	}
-
-	@ConfigItem(
-		position = 15,
-		keyName = "idleAfter",
-		name = "<html>Show as idle after<br><font color=#a5a5a5>0 = off</font>",
-		description = "Turns a skill grey and moves it down when you haven't gained XP for this many minutes. Only in One box and Slim bars.",
-		section = pausingSection
-	)
-	@Units(Units.MINUTES)
-	default int idleAfter()
-	{
-		return 3;
+		return 10;
 	}
 
 	@ConfigItem(

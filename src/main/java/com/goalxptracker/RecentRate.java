@@ -233,8 +233,11 @@ class RecentRate
 		private int rewarded;
 	}
 
-	/** @param skillTime how long the skill has been trained for, which stands still while it's paused */
-	void add(int xp, long skillTime)
+	/**
+	 * @param skillTime how long the skill has been trained for, which stands still while it's paused
+	 * @return false for a one-off reward, which is left out
+	 */
+	boolean add(int xp, long skillTime)
 	{
 		if (lastDrop >= 0)
 		{
@@ -256,7 +259,7 @@ class RecentRate
 					fillingMinute().leftOut += xp;
 					fillingMinute().leftOutDrops++;
 					// As if it didn't happen, so the wait before it counts towards the next drop
-					return;
+					return false;
 				}
 				if (!getsRewards(now))
 				{
@@ -273,6 +276,7 @@ class RecentRate
 			}
 		}
 		lastDrop = skillTime;
+		return true;
 	}
 
 	private Point after(long time, int drops)

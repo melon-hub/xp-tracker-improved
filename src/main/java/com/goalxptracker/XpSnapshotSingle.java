@@ -36,6 +36,7 @@ class XpSnapshotSingle
 	private long rateSeconds;
 	/** Above 0 when the actions are laps of an Agility course. */
 	private double lapXp;
+	private int sessionXpPerHour;
 
 	private int startLevel;
 	private int endLevel;

@@ -56,6 +56,13 @@ class XpSaveSingle
 	/** See {@link RecentRate#save}. */
 	@SerializedName("r")
 	int[] recent;
+	/** When it last gained XP, or 0 in a save from before 1.2.1. */
+	@SerializedName("l")
+	long lastXpAt;
+	@SerializedName("sx")
+	int sessionXp;
+	@SerializedName("st")
+	long sessionTime; // ms
 }
 
 class XpSaveSerializer implements Serializer<XpSave>

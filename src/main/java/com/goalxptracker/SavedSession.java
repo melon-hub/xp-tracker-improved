@@ -44,7 +44,8 @@ class SavedSession
 
 	private static boolean isPossible(XpSaveSingle skill)
 	{
-		return skill.startXp >= 0 && skill.xpGainedBeforeReset >= 0 && skill.xpGainedSinceReset >= 0 && skill.time >= 0;
+		return skill.startXp >= 0 && skill.xpGainedBeforeReset >= 0 && skill.xpGainedSinceReset >= 0 && skill.time >= 0
+			&& skill.sessionXp >= 0 && skill.sessionTime >= 0;
 	}
 
 	static long xp(XpSaveSingle skill)
