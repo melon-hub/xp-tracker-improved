@@ -234,7 +234,8 @@ public class SettingsPanelTest
 		assertEquals(DefaultBarColor.RUNELITE, config.defaultBarColor());
 		assertTrue(config.pauseOnLogout());
 		assertEquals(0, config.pauseSkillAfter());
-		assertEquals(0, config.resetSkillRateAfter());
+		assertEquals(10, config.hideAfter());
+		assertEquals(10, config.resetSkillRateAfter());
 		assertEquals(3, config.idleAfter());
 		assertTrue(config.saveState());
 		assertFalse(config.hideMaxed());
@@ -562,6 +563,7 @@ public class SettingsPanelTest
 			"pauseSkillAfter", "Pause if idle for",
 			"resetSkillRateAfter", "Reset XP/hr if idle",
 			"idleAfter", "Show as idle after",
+			"hideAfter", "Hide if idle for",
 			"saveState", "Save between sessions",
 			"prioritizeRecentXpSkills", "Recently trained on top",
 			"hideMaxed", "Don't track level 99 skills",
@@ -569,7 +571,7 @@ public class SettingsPanelTest
 		names.forEach((key, name) -> assertTrue(key, find(control(key).getParent(), JLabel.class).stream().anyMatch(l -> name.equals(l.getText().replaceAll("<html>|<br>.*", "")))));
 
 		final Map<String, String> choices = Map.of(
-			"TIME_TO_LEVEL", "Time left (TTL)", "XP_GAINED", "XP gained", "XP_HOUR", "XP per hour", "XP_LEFT", "XP left",
+			"TIME_TO_LEVEL", "Time left (TTL)", "XP_GAINED", "XP gained", "XP_HOUR", "XP per hour", "SESSION_HOUR", "Session XP per hour", "XP_LEFT", "XP left",
 			"ACTIONS_LEFT", "Actions left", "ACTIONS_HOUR", "Actions per hour", "ACTIONS_DONE", "Actions done", "NOTHING", "Nothing");
 		for (int i = 0; i < choices.size(); i++)
 		{
@@ -662,7 +664,7 @@ public class SettingsPanelTest
 	public void resetNeedsTwoClicksAndKeepsTargets() throws Exception
 	{
 		configManager.setConfiguration(GROUP, "target_FISHING", "kept");
-		pick("xpPanelLabel1", 6);
+		pick("xpPanelLabel1", XpPanelLabel.ACTIONS_DONE.ordinal());
 		click("saveState");
 
 		click("Reset all settings");

@@ -95,9 +95,9 @@ public class RuneLitePageTest
 			numbers++;
 			assertTrue(item.name() + " doesn't say what 0 does", item.name().contains("0 = " + (item.key().equals("skillsToShow") ? "all" : "off")));
 			// Or the name already says it
-			boolean named = item.name().contains("Max targets ");
+			boolean named = item.name().contains("Max skills ");
 			assertTrue(item.name() + " has no unit", named != (item.getUnits() != null));
-			String unit = named ? "targets" : Map.of(Units.MINUTES, "minutes").get(item.getUnits().value());
+			String unit = named ? "skills" : Map.of(Units.MINUTES, "minutes").get(item.getUnits().value());
 			assertTrue(item.name() + " has a unit without a word", unit != null);
 			for (Component number : new Component[]{runeLites, find(window.panel, item.key())})
 			{
@@ -110,7 +110,7 @@ public class RuneLitePageTest
 			JSpinner ours = (JSpinner) find(window.panel, item.key());
 			assertTrue(((JSpinner.DefaultEditor) ours.getEditor()).getTextField().getToolTipText().contains(unit));
 		}
-		assertEquals(4, numbers);
+		assertEquals(5, numbers);
 	}
 
 	/** Every setting is changed on RuneLite's page, with our own screen open the whole time. */

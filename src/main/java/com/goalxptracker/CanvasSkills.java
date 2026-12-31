@@ -24,8 +24,10 @@
  */
 package com.goalxptracker;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -53,6 +55,17 @@ class CanvasSkills
 	 */
 	private static final long KEEPS_PLACE_FOR = 10_000;
 
+	/**
+	 * A skill goes below the others once it was last trained this much longer ago, or twice its usual wait between XP drops.
+	 * Slayer only gains XP at the end of a kill.
+	 */
+	private static final long FALLS_BEHIND_AFTER = 30_000;
+	private static final int USUAL_WAITS = 5;
+	/** A longer wait is a break. */
+	private static final long LONGEST_USUAL_WAIT = 2 * 60_000;
+	/** How many XP drops it takes to catch up again, so one teleport doesn't move Magic up. */
+	private static final int CATCHES_UP_AFTER = 2;
+
 	/** With a limit, a target that was just reached is shown first for this long. */
 	private static final long REACHED_FIRST_FOR = 60_000;
 
@@ -61,9 +74,10 @@ class CanvasSkills
 
 	private static class Shown
 	{
-		/** When it was last trained or given a target. */
+		/** When it was last trained, added, given a target or shown at login. */
 		private long usedAt;
 		private boolean added;
+		private long addedAt;
 		/** Shown when the player logged in, and not trained since. */
 		private boolean waiting;
 		private Target reached;
@@ -83,11 +97,30 @@ class CanvasSkills
 	private final List<Skill> order = new ArrayList<>();
 	/** The skills that had room the last time the canvas was drawn, and when each was last trained. */
 	private final Map<Skill, Long> places = new EnumMap<>(Skill.class);
+	/** Skills that are still being trained, but not as recently as another, and their XP drops since then. */
+	private final Map<Skill, Integer> behind = new EnumMap<>(Skill.class);
+	/** The latest waits between XP drops, in milliseconds. */
+	private final Map<Skill, Deque<Long>> waits = new EnumMap<>(Skill.class);
 	private int limit;
 
 	/** @param backAgain whether a skill the player added before is added again */
 	synchronized void gained(Skill skill, boolean backAgain)
 	{
+		final long wait = trained.contains(skill) ? idle(skill) : 0;
+		// Several drops at once are one
+		if (wait >= 1000)
+		{
+			behind.computeIfPresent(skill, (s, drops) -> drops + 1);
+			if (wait <= LONGEST_USUAL_WAIT)
+			{
+				final Deque<Long> latest = waits.computeIfAbsent(skill, s -> new ArrayDeque<>());
+				latest.add(wait);
+				if (latest.size() > USUAL_WAITS)
+				{
+					latest.remove();
+				}
+			}
+		}
 		restored(skill);
 		trained.add(skill);
 		if (!removed.contains(skill))
@@ -110,6 +143,7 @@ class CanvasSkills
 	{
 		putBack(skill);
 		shown.get(skill).added = true;
+		shown.get(skill).addedAt = System.currentTimeMillis();
 		wanted.add(skill);
 	}
 
@@ -125,8 +159,12 @@ class CanvasSkills
 		wanted.add(skill);
 	}
 
-	/** Called for a skill the player added, or one with a target, when they log in. One they removed stays off. */
-	synchronized void showAtLogin(Skill skill)
+	/**
+	 * Called for a skill the player added, or one with a target, when they log in. One they removed stays off.
+	 *
+	 * @param again whether to show one that left the canvas before they logged out
+	 */
+	synchronized void showAtLogin(Skill skill, boolean again)
 	{
 		if (!removed.contains(skill))
 		{
@@ -136,6 +174,10 @@ class CanvasSkills
 				state.usedAt = System.currentTimeMillis();
 				state.waiting = true;
 			}
+			else if (again)
+			{
+				state.usedAt = System.currentTimeMillis();
+			}
 			// In Classic it can be here without being added, after a reset.
 			state.added |= wanted.contains(skill);
 		}
@@ -144,16 +186,16 @@ class CanvasSkills
 	/** Called when a skill gets a target. It isn't marked as added, so it can leave again once the target is gone. */
 	synchronized void show(Skill skill)
 	{
-		// It goes in the place of a skill the player removed.
-		if (!places.containsKey(skill))
-		{
-			places.keySet().stream().filter(s -> !shown.containsKey(s)).findFirst().ifPresent(s -> places.put(skill, places.remove(s)));
-		}
 		putBack(skill);
 	}
 
 	private void putBack(Skill skill)
 	{
+		// It goes in the place of a skill the player removed.
+		if (!places.containsKey(skill))
+		{
+			places.keySet().stream().filter(s -> !shown.containsKey(s)).findFirst().ifPresent(s -> places.put(skill, places.remove(s)));
+		}
 		removed.remove(skill);
 		final Shown state = shown.computeIfAbsent(skill, s -> new Shown());
 		state.usedAt = System.currentTimeMillis();
@@ -177,6 +219,7 @@ class CanvasSkills
 		lastXpAt.remove(skill);
 		trained.remove(skill);
 		reachedAt.remove(skill);
+		waits.remove(skill);
 	}
 
 	synchronized void resetAll()
@@ -189,6 +232,8 @@ class CanvasSkills
 		removed.clear();
 		order.clear();
 		places.clear();
+		behind.clear();
+		waits.clear();
 	}
 
 	/** Called when a target is cleared, so the box stops saying it was reached. */
@@ -223,13 +268,15 @@ class CanvasSkills
 	}
 
 	/**
-	 * Sorts skills being trained with a goal first, then the others being trained, then the rest. In each group the highest
-	 * XP/hr is first. Two that are close together keep their order, or they'd keep swapping.
+	 * Sorts the skills being trained right now first, then the ones trained before those, then the rest. The first two have
+	 * skills with a goal first. In each group the highest XP/hr is first. Two that are close together keep their order, or they'd keep swapping.
 	 *
-	 * @param most how many to show, or 0 for all. Skills the player added always show and aren't counted.
+	 * @param most how many to show, or 0 for all
+	 * @param hideAfter see {@link #isStopped}
 	 */
-	synchronized List<CanvasRow> fit(List<CanvasRow> rows, int most)
+	synchronized List<CanvasRow> fit(List<CanvasRow> rows, int most, long hideAfter)
 	{
+		findBehind(rows);
 		final List<CanvasRow> left = new ArrayList<>(rows);
 		// A skill that wasn't shown before starts at the bottom.
 		left.sort(Comparator.comparingInt(row -> order.contains(row.getSkill()) ? order.indexOf(row.getSkill()) : order.size()));
@@ -251,15 +298,19 @@ class CanvasSkills
 			limit = most;
 			giveUpEmptyPlaces();
 		}
-		// A skill the player removed or reset keeps its place empty, so that alone never brings in another skill.
-		final List<Skill> candidates = places.keySet().stream().filter(skill -> !shown.containsKey(skill) || isAdded(skill)).collect(Collectors.toList());
-		sorted.stream().map(CanvasRow::getSkill).filter(skill -> !candidates.contains(skill) && !isAdded(skill)).forEach(candidates::add);
+		// A skill the player removed or reset keeps its place empty, so that alone never brings in another skill. So does one that
+		// stopped, until another is trained, added or given a target after it left.
+		final long latest = sorted.stream().map(CanvasRow::getSkill).filter(skill -> shown.containsKey(skill) && !places.containsKey(skill))
+			.mapToLong(skill -> shown.get(skill).usedAt).max().orElse(0);
+		final List<Skill> candidates = places.keySet().stream()
+			.filter(skill -> !shown.containsKey(skill) || isStopped(skill, hideAfter) && latest < shown.get(skill).usedAt + hideAfter).collect(Collectors.toList());
+		sorted.stream().map(CanvasRow::getSkill).filter(skill -> !candidates.contains(skill)).forEach(candidates::add);
 		candidates.sort(Comparator.comparingLong(this::placeOrder).reversed());
 		final Map<Skill, Long> kept = new EnumMap<>(Skill.class);
 		candidates.stream().limit(most <= 0 ? candidates.size() : most).forEach(skill -> kept.put(skill, lastTrained(skill)));
 		places.clear();
 		places.putAll(kept);
-		return sorted.stream().filter(row -> isAdded(row.getSkill()) || places.containsKey(row.getSkill())).collect(Collectors.toList());
+		return sorted.stream().filter(row -> places.containsKey(row.getSkill())).collect(Collectors.toList());
 	}
 
 	/** Lets other skills have the places of skills the player removed or reset. */
@@ -268,7 +319,7 @@ class CanvasSkills
 		places.keySet().retainAll(shown.keySet());
 	}
 
-	/** The most recently trained skill is highest. */
+	/** The most recently trained or added skill is highest. */
 	private long placeOrder(Skill skill)
 	{
 		if (getReached(skill) != null && System.currentTimeMillis() - reachedAt.get(skill) <= REACHED_FIRST_FOR)
@@ -276,19 +327,49 @@ class CanvasSkills
 			// The latest one first.
 			return Long.MAX_VALUE / 2 + reachedAt.get(skill);
 		}
+		final Shown state = shown.get(skill);
+		if (state != null && System.currentTimeMillis() - state.addedAt <= KEEPS_PLACE_FOR)
+		{
+			// Adding a skill always shows it, even when there's no room.
+			return Long.MAX_VALUE / 2 + state.addedAt;
+		}
 		return lastTrained(skill) + (places.containsKey(skill) ? KEEPS_PLACE_FOR : 0) - (skill == Skill.HITPOINTS ? 2 * KEEPS_PLACE_FOR : 0);
 	}
 
 	private long lastTrained(Skill skill)
 	{
-		final long inPlace = places.getOrDefault(skill, 0L);
-		// Skills the player added aren't counted, so one that still has a place gives it to the next skill that's trained.
-		return isAdded(skill) ? inPlace : Math.max(trained.contains(skill) ? lastXpAt.getOrDefault(skill, 0L) : 0, inPlace);
+		final long addedAt = shown.containsKey(skill) ? shown.get(skill).addedAt : 0;
+		return Math.max(Math.max(trained.contains(skill) ? lastXpAt.getOrDefault(skill, 0L) : 0, addedAt), places.getOrDefault(skill, 0L));
+	}
+
+	private void findBehind(List<CanvasRow> rows)
+	{
+		final Set<Skill> training = EnumSet.noneOf(Skill.class);
+		rows.stream().filter(this::isTraining).map(CanvasRow::getSkill).forEach(training::add);
+		behind.keySet().retainAll(training);
+		behind.values().removeIf(drops -> drops >= CATCHES_UP_AFTER);
+		if (behind.keySet().equals(training))
+		{
+			behind.clear();
+		}
+		final long latest = training.stream().filter(skill -> !behind.containsKey(skill)).mapToLong(this::lastXp).max().orElse(0);
+		training.stream().filter(skill -> !behind.containsKey(skill) && lastXp(skill) + usualWait(skill) < latest).forEach(skill -> behind.put(skill, 0));
+	}
+
+	private long usualWait(Skill skill)
+	{
+		final long longest = waits.getOrDefault(skill, new ArrayDeque<>()).stream().mapToLong(wait -> wait).max().orElse(0);
+		return Math.max(FALLS_BEHIND_AFTER, 2 * longest);
+	}
+
+	private long lastXp(Skill skill)
+	{
+		return lastXpAt.getOrDefault(skill, 0L);
 	}
 
 	private int group(CanvasRow row)
 	{
-		return !isTraining(row) ? 2 : row.isGoal() || row.isReached() ? 0 : 1;
+		return !isTraining(row) ? 4 : (behind.containsKey(row.getSkill()) ? 2 : 0) + (row.isGoal() || row.isReached() ? 0 : 1);
 	}
 
 	synchronized boolean isTraining(CanvasRow row)
@@ -325,10 +406,21 @@ class CanvasSkills
 		return shown.containsKey(skill) && shown.get(skill).added;
 	}
 
-	/** Whether it's on the canvas. With a limit, that's whether the player added it or it had room the last time the canvas was drawn. */
+	/** Whether it's on the canvas. With a limit, that's whether it had room the last time the canvas was drawn. */
 	synchronized boolean isShown(Skill skill, int most)
 	{
-		return shown.containsKey(skill) && (most <= 0 || isAdded(skill) || places.containsKey(skill));
+		return shown.containsKey(skill) && (most <= 0 || places.containsKey(skill));
+	}
+
+	/**
+	 * Whether the player stopped training it, so it's hidden until its next XP. One that just reached its target isn't.
+	 *
+	 * @param after how many milliseconds without XP that takes, or 0 for never
+	 */
+	synchronized boolean isStopped(Skill skill, long after)
+	{
+		return after > 0 && getReached(skill) == null
+			&& (!shown.containsKey(skill) || System.currentTimeMillis() - shown.get(skill).usedAt >= after);
 	}
 
 	synchronized List<Skill> get(Predicate<Skill> hasGoal)

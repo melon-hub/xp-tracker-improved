@@ -4,7 +4,9 @@
 ./gradlew test
 ```
 
-About 3 minutes. It needs Java 11 or newer and RuneLite's own download server, repo.runelite.net. The tests aren't in the version on the Plugin Hub, because the comparison needs reflection and RuneLite's own package, which plugins there can't use.
+About 2 minutes on four cores. While you work, `./gradlew test -Pquick` takes about 1: it leaves out the long comparisons with RuneLite's tracker, `SameAsPart1Test` to `SameAsPart4Test`. Run everything before a release.
+
+It needs Java 11 or newer and RuneLite's own download server, repo.runelite.net. The tests aren't in the version on the Plugin Hub, because the comparison needs reflection and RuneLite's own package, which plugins there can't use.
 
 | Tests | What they check |
 |---|---|
@@ -18,6 +20,7 @@ About 3 minutes. It needs Java 11 or newer and RuneLite's own download server, r
 | `Session*Test`, `ComingBackTest`, `ActionOrderTest` | Restarts, world hops, other accounts, damaged saves, and things that arrive in another order |
 | `Canvas*Test`, `LevelMarkerPanelBarTest`, `HoverTextTest` | The boxes on the game screen, the bars and the hovers |
 | `RecentRateTest`, `ShownRateTest` | XP/hr and time left: how far out they are for about 45 made up ways of training, where they're shown, and what clears them |
+| `AfterABreakTest` | XP/hr starting again after a break, when it doesn't, the session's average, and moving over the old default |
 | `AgilityLapsTest` | Laps instead of actions on RuneLite's Agility courses, and actions anywhere else |
 | `Settings*Test`, `RuneLitePageTest`, `OpenSettingsTest` | Both settings pages |
 | `SidePanelTest` | That long numbers in the side panel don't touch |

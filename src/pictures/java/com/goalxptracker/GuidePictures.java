@@ -331,7 +331,8 @@ class GuidePictures
 		part("settings-canvas", tab, panel, "Canvas", "Side panel",
 			new Label("Choose a style", spot(panel, "canvasBox", 0.97, 0.5)),
 			new Label("Click a stat in the preview to change it", spot(panel, "screen", 0.87, 0.22)),
-			new Label("Choose how many targets show at once", spot(panel, "skillsToShow", 0.8, 0.5)),
+			new Label("Choose how many skills show at once", spot(panel, "skillsToShow", 0.8, 0.5)),
+			new Label("Hide a skill after this long without XP", spot(panel, "hideAfter", 0.8, 0.5)),
 			new Label("Also show skills that don't have a target", spot(panel, "showTrainedSkills", 0.97, 0.5)),
 			new Label("Get a notification when you reach a target", spot(panel, "notifyTarget", 0.97, 0.5)));
 		part("settings-side", tab, panel, "Side panel", "Progress bars",

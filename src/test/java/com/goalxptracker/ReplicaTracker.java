@@ -46,6 +46,8 @@ public class ReplicaTracker extends Tracker
 		settings.put("xpPanelLabel4", XpPanelLabel.ACTIONS_LEFT.name());
 		settings.put("showIntermediateLevels", false);
 		settings.put("showTrainedSkills", true);
+		settings.put("hideAfter", 0);
+		settings.put("resetSkillRateAfter", 0);
 	}
 
 	/** With XP/hr worked out as RuneLite does, to compare everything else. RecentRateTest checks ours. */
@@ -78,6 +80,13 @@ public class ReplicaTracker extends Tracker
 	List<CanvasRow> canvasRows()
 	{
 		return plugin.getCanvasRows();
+	}
+
+	/** Whether its Classic box is there and drawn. */
+	@Override
+	public boolean onCanvas(Skill skill)
+	{
+		return super.onCanvas(skill) && !plugin.isStopped(skill);
 	}
 
 	/** What the tooltip says with the mouse on this skill's Classic box. */
@@ -356,8 +365,8 @@ public class ReplicaTracker extends Tracker
 	@Override
 	protected String snapshot(Skill skill)
 	{
-		// Without the two numbers RuneLite's doesn't have
-		return plugin.getSkillSnapshot(skill).toString().replaceAll("rateXp=\\d+, rateSeconds=\\d+, lapXp=[\\d.]+, ", "");
+		// Without the numbers RuneLite's doesn't have
+		return plugin.getSkillSnapshot(skill).toString().replaceAll("rateXp=\\d+, rateSeconds=\\d+, lapXp=[\\d.]+, sessionXpPerHour=\\d+, ", "");
 	}
 
 	@Override

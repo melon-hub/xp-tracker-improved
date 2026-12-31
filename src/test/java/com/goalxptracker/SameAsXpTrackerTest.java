@@ -23,6 +23,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.function.BiFunction;
+import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
 import javax.swing.SwingUtilities;
 import net.runelite.api.Experience;
@@ -93,18 +94,41 @@ public class SameAsXpTrackerTest
 		TABLE.clear();
 	}
 
+	private static final Pattern TARGET_MENU = Pattern.compile("(Set|Change|Clear) target <col=ff981f>Attack</col>,? ?");
+	// From the start of a word: trying again from every letter of the saved session took half the whole run
+	private static final Pattern SAVED_TARGET = Pattern.compile("(?<![^ {])[^ {]+\\.(target_[A-Z]+=[0-9]+,[0-9]+|canvas_[A-Z]+=(added|removed))(, )?");
+	private static final Pattern SAVED_SESSION_TIME = Pattern.compile(",\"l\":\\d+,\"sx\":\\d+,\"st\":\\d+");
+
 	/** Everything but the things this plugin adds on purpose. */
 	private static String withoutTargets(String read)
 	{
-		return read
-			.replaceAll("(Set|Change|Clear) target <col=ff981f>Attack</col>,? ?", "")
-			// Only from the start of a word: trying again from every letter of the saved session took half the whole run
-			.replaceAll("(?<![^ {])[^ {]+\\.target_[A-Z]+=[0-9]+,[0-9]+(, )?", "")
-			.replaceAll("(?<![^ {])[^ {]+\\.canvas_[A-Z]+=(added|removed)(, )?", "")
-			.replaceAll(", }", "}")
-			// Left to RuneLite's own, which is meant to stay on
+		// A line at a time, as looking for a pattern everywhere took a fifth of the time
+		final StringBuilder left = new StringBuilder();
+		for (String line : read.split("\n"))
+		{
+			if (line.startsWith("submitted ["))
+			{
+				// Left to RuneLite's own, which is meant to stay on
+				continue;
+			}
+			if (line.contains(" target <col"))
+			{
+				line = TARGET_MENU.matcher(line).replaceAll("");
+			}
+			if (line.contains(".target_") || line.contains(".canvas_"))
+			{
+				line = SAVED_TARGET.matcher(line).replaceAll("");
+			}
+			if (line.contains("\"sx\":"))
+			{
+				// For the average over the session, checked in AfterABreakTest
+				line = SAVED_SESSION_TIME.matcher(line).replaceAll("");
+			}
+			left.append(line).append('\n');
+		}
+		return left.toString()
+			.replace(", }", "}")
 			.replace("Open Wise Old Man, ", "")
-			.replaceAll("submitted \\[.*\\]\n", "")
 			.replace("GoalXpInfoBoxOverlay", "XpInfoBoxOverlay")
 			// Saved separately from XP Tracker's own, checked in TargetTest
 			.replace("goal-xp-tracker.", "xpTracker.");
@@ -841,7 +865,7 @@ public class SameAsXpTrackerTest
 			{"goal", s, "737627"}, {"goal", s, "13034431"}, {"goal", s, "200000000"}, {"goal", s, "0"},
 			{"set", "prioritizeRecentXpSkills"}, {"set", "saveState"}, {"set", "pauseOnLogout"}, {"set", "hideMaxed"},
 			{"set", "showIntermediateLevels"}, {"set", "skillTabOverlayMenuOptions"},
-			{"minutes", "pauseSkillAfter", "1"}, {"minutes", "pauseSkillAfter", "0"}, {"minutes", "resetSkillRateAfter", "5"}, {"minutes", "resetSkillRateAfter", "0"},
+			{"minutes", "pauseSkillAfter", "1"}, {"minutes", "pauseSkillAfter", "0"},
 			{"logoutfor", "60000"},
 		};
 		return rest[random.nextInt(rest.length)];

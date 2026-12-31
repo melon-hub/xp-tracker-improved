@@ -64,7 +64,8 @@ public class CanvasLimitTest
 		assertTrue(row(FISHING).isResting());
 		tracker.choose(FISHING, "Remove from canvas");
 		tracker.choose(FISHING, "Add to canvas");
-		assertEquals("added, so it isn't counted", Arrays.asList(STRENGTH, FISHING), fitted(1));
+		assertEquals(Arrays.asList(STRENGTH, FISHING), fitted(0));
+		assertEquals("adding always shows it", Arrays.asList(FISHING), fitted(1));
 	}
 
 	@Test
@@ -79,7 +80,8 @@ public class CanvasLimitTest
 			tracker.pass(MINUTE);
 			tracker.gain(STRENGTH, 40);
 		}
-		assertEquals("status " + row(FISHING).getStatus(), Arrays.asList(STRENGTH, FISHING), fitted(1));
+		assertEquals("status " + row(FISHING).getStatus(), Arrays.asList(STRENGTH, FISHING), fitted(0));
+		assertEquals(Arrays.asList(STRENGTH), fitted(1));
 	}
 
 	@Test

@@ -85,7 +85,7 @@ import net.runelite.client.util.SwingUtil;
 class SettingsPanel extends PluginPanel
 {
 	private static final String GROUP = GoalXpTrackerPlugin.CONFIG_GROUP;
-	private static final List<String> NOT_FOR_CLASSIC = List.of("skillsToShow", "showTrainedSkills");
+	private static final List<String> NOT_FOR_CLASSIC = List.of("skillsToShow", "idleAfter", "showTrainedSkills");
 	private static final int RESET_CONFIRM_MILLIS = 4000;
 	static final int TICK = 11;
 	private static final String OPEN_SECTIONS = "settingsSections";

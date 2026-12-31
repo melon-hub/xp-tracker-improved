@@ -32,6 +32,9 @@ public class CanvasRulesTest
 		tracker.settings.put("showTrainedSkills", false);
 		tracker.settings.put("canvasBox", box.name());
 		tracker.settings.put("skillsToShow", limit);
+		// What players start with
+		tracker.settings.remove("hideAfter");
+		tracker.settings.remove("resetSkillRateAfter");
 		for (Skill skill : SKILLS)
 		{
 			tracker.xp.put(skill, LEVEL_70 + 1000);
@@ -213,7 +216,7 @@ public class CanvasRulesTest
 	{
 		for (CanvasBox box : CanvasBox.values())
 		{
-			start(box, 1);
+			start(box, 2);
 			tracker.typeTarget(STRENGTH, "75");
 			train(5, STRENGTH);
 			train(5, FISHING);
@@ -241,7 +244,11 @@ public class CanvasRulesTest
 				train(5, MAGIC);
 				shows("Herblore isn't shown", MAGIC);
 				tracker.panelMenu(HERBLORE, "Add to canvas");
-				shows("added", MAGIC, HERBLORE);
+				shows("added", box == CanvasBox.CLASSIC ? new Skill[]{MAGIC, HERBLORE} : new Skill[]{HERBLORE});
+				tracker.pass(15_000);
+				shows("nothing trained since", box == CanvasBox.CLASSIC ? new Skill[]{MAGIC, HERBLORE} : new Skill[]{HERBLORE});
+				train(1, MAGIC);
+				shows("back to training", box == CanvasBox.CLASSIC ? new Skill[]{MAGIC, HERBLORE} : new Skill[]{MAGIC});
 			}
 		}
 	}
@@ -353,24 +360,23 @@ public class CanvasRulesTest
 	}
 
 	@Test
-	public void rule13AddedSkillsAreOnTopOfTargetsToShow() throws Exception
+	public void rule13TheLimitCountsEverySkill() throws Exception
 	{
 		for (CanvasBox box : WITH_LIMIT)
 		{
-			start(box, 1);
+			start(box, 2);
 			tracker.typeTarget(STRENGTH, "80");
 			tracker.typeTarget(MAGIC, "80");
 			tracker.choose(FISHING, "Add to canvas");
-			tracker.choose(AGILITY, "Add to canvas");
 			train(5, STRENGTH);
-			shows("two added and a target", STRENGTH, FISHING, AGILITY);
-			tracker.choose(FISHING, "Remove from canvas");
-			shows("removed", STRENGTH, AGILITY);
-			tracker.choose(FISHING, "Add to canvas");
-			shows("added back", STRENGTH, FISHING, AGILITY);
+			shows("an added one and a target", STRENGTH, FISHING);
 			tracker.pass(15_000);
 			train(1, MAGIC);
-			shows("another target", MAGIC, FISHING, AGILITY);
+			shows("the two trained last", STRENGTH, MAGIC);
+			tracker.choose(FISHING, "Add to canvas");
+			shows("added again", MAGIC, FISHING);
+			tracker.choose(FISHING, "Remove from canvas");
+			shows("removed, and nothing takes its place", MAGIC);
 		}
 	}
 
@@ -532,5 +538,266 @@ public class CanvasRulesTest
 				}
 			}
 		}
+	}
+
+	@Test
+	public void rule18ASkillLeavesWhenYouStopAndComesBackWhenYouTrainIt() throws Exception
+	{
+		for (CanvasBox box : CanvasBox.values())
+		{
+			for (int limit = 0; limit <= 2; limit++)
+			{
+				start(box, box == CanvasBox.CLASSIC ? 0 : limit);
+				tracker.typeTarget(STRENGTH, "75");
+				train(20, STRENGTH);
+				if (limit != 1)
+				{
+					tracker.choose(FISHING, "Add to canvas");
+				}
+				final Target target = tracker.plugin.getTarget(STRENGTH);
+				final Skill[] both = limit == 1 ? new Skill[]{STRENGTH} : new Skill[]{STRENGTH, FISHING};
+				wait(9);
+				shows("9 minutes", both);
+				wait(2);
+				shows("11 minutes");
+				assertTrue("nothing drawn", tracker.canvasWords().isEmpty());
+				assertTrue("the side panel keeps it", tracker.skillsInPanel().contains(STRENGTH));
+				tracker.hop();
+				shows("a hop isn't training");
+				train(1, STRENGTH);
+				shows("trained", STRENGTH);
+				assertEquals(target, tracker.plugin.getTarget(STRENGTH));
+				tracker.choose(FISHING, "Add to canvas");
+				shows("added again", limit == 1 && box != CanvasBox.CLASSIC ? new Skill[]{FISHING} : new Skill[]{STRENGTH, FISHING});
+			}
+		}
+	}
+
+	/** Passes this many minutes with nothing trained, drawing as it goes. */
+	private void wait(int minutes)
+	{
+		for (int i = 0; i < minutes * 4; i++)
+		{
+			tracker.pass(MINUTE / 4);
+			tracker.tick();
+			draw();
+		}
+	}
+
+	@Test
+	public void rule19HowLongIsUpToYou() throws Exception
+	{
+		for (CanvasBox box : CanvasBox.values())
+		{
+			start(box, 0);
+			tracker.settings.put("hideAfter", 0);
+			tracker.typeTarget(STRENGTH, "75");
+			train(5, STRENGTH);
+			wait(60);
+			shows("never", STRENGTH);
+			tracker.settings.put("hideAfter", 90);
+			shows("not yet", STRENGTH);
+			tracker.settings.put("hideAfter", 30);
+			shows("too long");
+			tracker.settings.put("hideAfter", 0);
+			shows("back", STRENGTH);
+		}
+	}
+
+	/** Strength was trained last, and Attack a few seconds before it. */
+	@Test
+	public void rule20ASkillThatLeavesNeverBringsInAnother() throws Exception
+	{
+		for (CanvasBox box : WITH_LIMIT)
+		{
+			start(box, 1);
+			tracker.typeTarget(STRENGTH, "75");
+			tracker.typeTarget(ATTACK, "75");
+			train(10, STRENGTH);
+			train(2, ATTACK);
+			shows("training", STRENGTH);
+			for (int second = 0; second < 11 * 60; second++)
+			{
+				tracker.pass(1000);
+				final Set<Skill> now = screen();
+				assertTrue(second + " seconds " + now, now.isEmpty() || now.equals(EnumSet.of(STRENGTH)));
+			}
+			shows("all gone");
+			tracker.typeTarget(FISHING, "80");
+			shows("a new target has room", FISHING);
+
+			start(box, 1);
+			tracker.typeTarget(STRENGTH, "75");
+			train(10, STRENGTH);
+			wait(5);
+			tracker.typeTarget(FISHING, "80");
+			shows("no room", STRENGTH);
+			wait(6);
+			shows("Strength left, and Fishing hasn't been trained");
+			train(1, FISHING);
+			shows("trained", FISHING);
+		}
+	}
+
+	@Test
+	public void rule21LoggingInShowsYourSkillsAgain() throws Exception
+	{
+		for (CanvasBox box : CanvasBox.values())
+		{
+			start(box, 0);
+			tracker.typeTarget(STRENGTH, "75");
+			tracker.choose(FISHING, "Add to canvas");
+			tracker.typeTarget(AGILITY, "75");
+			tracker.choose(AGILITY, "Remove from canvas");
+			train(20, STRENGTH);
+			for (boolean restart : new boolean[]{false, true})
+			{
+				wait(11);
+				shows("stopped");
+				if (restart)
+				{
+					tracker.restart();
+				}
+				else
+				{
+					tracker.logout();
+					tracker.pass(30 * MINUTE);
+					tracker.login();
+				}
+				tracker.pass(1000);
+				tracker.tick();
+				shows("logged in, restarted: " + restart, STRENGTH, FISHING);
+			}
+			wait(11);
+			shows("not trained");
+		}
+	}
+
+	@Test
+	public void rule22AReachedTargetStaysGoldFor10Minutes() throws Exception
+	{
+		for (CanvasBox box : WITH_LIMIT)
+		{
+			for (int hideAfter : new int[]{1, 10})
+			{
+				start(box, 0);
+				tracker.settings.put("hideAfter", hideAfter);
+				tracker.typeTarget(STRENGTH, "71");
+				tracker.gain(STRENGTH, 100_000);
+				wait(9);
+				shows("gold", STRENGTH);
+				assertTrue(tracker.canvasRows().get(0).isReached());
+				wait(2);
+				shows("gone");
+			}
+		}
+	}
+
+	@Test
+	public void rule23SwitchingStylesDoesntBringBackSkillsYouStopped() throws Exception
+	{
+		for (CanvasBox from : CanvasBox.values())
+		{
+			for (CanvasBox to : CanvasBox.values())
+			{
+				start(from, 0);
+				tracker.typeTarget(STRENGTH, "75");
+				train(5, STRENGTH);
+				wait(11);
+				tracker.pickCanvasBox(to);
+				style = from + " to " + to;
+				shows("switched");
+				train(1, STRENGTH);
+				shows("trained", STRENGTH);
+			}
+		}
+	}
+
+	@Test
+	public void rule24AFreePlaceIsUsedBeforeAnyoneLeaves() throws Exception
+	{
+		for (CanvasBox box : WITH_LIMIT)
+		{
+			start(box, 2);
+			tracker.typeTarget(STRENGTH, "80");
+			tracker.typeTarget(FISHING, "80");
+			train(5, STRENGTH, FISHING);
+			tracker.choose(FISHING, "Remove from canvas");
+			shows("removed", STRENGTH);
+			tracker.choose(MAGIC, "Add to canvas");
+			shows("added", STRENGTH, MAGIC);
+		}
+	}
+
+	@Test
+	public void rule25WhatYouTrainMovesToTheTop() throws Exception
+	{
+		for (CanvasBox box : WITH_LIMIT)
+		{
+			start(box, 0);
+			tracker.typeTarget(STRENGTH, "80");
+			tracker.choose(FISHING, "Add to canvas");
+			train(100, STRENGTH, HITPOINTS);
+			assertEquals(STRENGTH, top());
+			// Slower, and without a target
+			for (int i = 0; i < 3; i++)
+			{
+				tracker.gain(FISHING, 10);
+				assertEquals("not straight away", STRENGTH, top());
+				tracker.pass(10_000);
+				tracker.tick();
+			}
+			tracker.gain(FISHING, 10);
+			assertEquals(FISHING, top());
+			// One drop of something else doesn't move it, however fast that was
+			tracker.gain(STRENGTH, 40);
+			assertEquals(FISHING, top());
+			train(20, STRENGTH);
+			assertEquals("and back", STRENGTH, top());
+		}
+	}
+
+	/** Slayer gains XP at the end of a kill, however long that takes. It has a target, so it's on top. */
+	@Test
+	public void rule26SkillsYouTrainTogetherDontSwap() throws Exception
+	{
+		for (CanvasBox box : WITH_LIMIT)
+		{
+			for (int hits : new int[]{4, 20, 45})
+			{
+				start(box, 0);
+				tracker.choose(STRENGTH, "Add to canvas");
+				tracker.typeTarget(SLAYER, "80");
+				kills(4, hits);
+				assertEquals(style + ", " + hits + " hits", EnumSet.of(SLAYER), kills(20, hits));
+				// One much longer kill can move it, and then it comes back
+				kills(1, 30);
+				kills(3, hits);
+				assertEquals(style + ", " + hits + " hits after a long one", EnumSet.of(SLAYER), kills(20, hits));
+			}
+		}
+	}
+
+	/** @return every skill that was on top */
+	private Set<Skill> kills(int kills, int hits)
+	{
+		final Set<Skill> tops = EnumSet.noneOf(Skill.class);
+		for (int hit = 1; hit <= kills * hits; hit++)
+		{
+			tracker.gain(STRENGTH, 160);
+			tracker.pass(2400);
+			tracker.tick();
+			if (hit % hits == 0)
+			{
+				tracker.gain(SLAYER, 100);
+			}
+			tops.add(top());
+		}
+		return tops;
+	}
+
+	private Skill top()
+	{
+		return tracker.plugin.fitCanvasRows(tracker.canvasRows()).get(0).getSkill();
 	}
 }

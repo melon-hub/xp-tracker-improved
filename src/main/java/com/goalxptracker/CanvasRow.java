@@ -53,6 +53,7 @@ class CanvasRow
 	/** Whether it's only shown because the player logged in, and hasn't been trained since. */
 	boolean waiting;
 	int xpPerHour;
+	int sessionXpPerHour;
 	int xpGained;
 	/** Integer.MAX_VALUE when it's unknown. */
 	int actionsLeft;
@@ -85,7 +86,7 @@ class CanvasRow
 		return new CanvasRow(skill, xp,
 			showPassed ? passed.getStartXp() : start, showPassed ? passed.getEndXp() : end,
 			goal || showPassed, showPassed || target && xp >= end, paused, idle, waiting,
-			snapshot.getXpPerHour(), snapshot.getXpGainedInSession(), actionsLeft,
+			snapshot.getXpPerHour(), snapshot.getSessionXpPerHour(), snapshot.getXpGainedInSession(), actionsLeft,
 			snapshot.getActionsInSession(), snapshot.getActionsPerHour(), snapshot.getLapXp(),
 			snapshot.getRateXp(), snapshot.getRateSeconds());
 	}
@@ -202,6 +203,9 @@ class CanvasRow
 				return "+" + amount(xpGained) + (words ? " XP" : "");
 			case XP_HOUR:
 				return amount(xpPerHour) + "/hr";
+			case SESSION_HOUR:
+				// Always with a word, or it looks the same as XP/hr beside it
+				return words ? amount(sessionXpPerHour) + "/hr avg" : "avg " + amount(sessionXpPerHour);
 			case XP_LEFT:
 				return amount(goalXp - xp) + (words ? " left" : "");
 			case ACTIONS_LEFT:
@@ -296,6 +300,7 @@ class CanvasRow
 		}
 		lines.add(new String[]{"XP gained", QuantityFormatter.formatNumber(xpGained)});
 		lines.add(new String[]{"XP/hr", QuantityFormatter.formatNumber(xpPerHour)});
+		lines.add(new String[]{"Session XP/hr", QuantityFormatter.formatNumber(sessionXpPerHour)});
 		if (!reached && actionsLeft != Integer.MAX_VALUE && !XpInfoBox.isCombatSkill(skill))
 		{
 			if (levelFirst && isLaps())

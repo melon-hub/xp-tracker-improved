@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.1
+
+Your canvas now tidies itself. When you haven't trained a skill for 10 minutes it leaves the canvas, and it comes back when you train it again. You keep your target. To change the 10 minutes or turn it off, use "Hide if idle for" in the settings.
+
+- When you come back to a skill after 10 minutes or more, your XP per hour starts fresh, so your break doesn't drag it down. Farming and bird houses don't do this, because the wait is part of those. To change it, use "Reset XP/hr if idle".
+- New stat: "Session XP per hour", your average with your breaks included.
+- "Max targets shown" is now "Max skills shown", and skills you added yourself are part of that number too.
+- When you switch to another skill, it moves to the top of 'One box' and 'Slim bars' after about 30 seconds.
+
 ## 1.2.0
 
 Your XP per hour and time left are now based on what you're training right now, not your whole session. If you switch to a much faster or slower method, they'll adjust in minutes instead of hours.

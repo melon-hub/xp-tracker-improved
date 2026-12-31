@@ -119,7 +119,9 @@ public class ShownRateTest
 		changeMethod(FISHING);
 		final XpSnapshotSingle before = snapshot(FISHING);
 		tracker.pass(120_000);
-		assertEquals(before, snapshot(FISHING));
+		final XpSnapshotSingle after = snapshot(FISHING);
+		assertTrue("the whole session's does go down", after.getSessionXpPerHour() < before.getSessionXpPerHour());
+		assertEquals(before.toString().replaceAll("sessionXpPerHour=\\d+", ""), after.toString().replaceAll("sessionXpPerHour=\\d+", ""));
 	}
 
 	@Test

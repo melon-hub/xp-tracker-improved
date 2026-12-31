@@ -73,6 +73,20 @@ class XpStateSingle
 	/** Null when the XP/hr is an average since the last reset, like RuneLite's. */
 	private RecentRate recent;
 
+	/** The XP/hr since coming back from a break. It takes over once it's clear that this is training, so a teleport or a bird house run doesn't. */
+	private RecentRate sinceBreak;
+	private static final int TRAINING_DROPS = 10;
+	private static final int TRAINING_SECONDS = 5 * 60;
+	/** A longer wait before that is a walk to where they train, such as after a teleport. */
+	private static final long LONGEST_WALK = 60_000;
+	private long lastDropTime;
+	private boolean stopped;
+
+	/** These carry on when the XP/hr starts again. */
+	private int sessionXp;
+	@Setter
+	private long sessionTime;
+
 	XpStateSingle(long startXp)
 	{
 		this.startXp = startXp;
@@ -227,7 +241,43 @@ class XpStateSingle
 		if (recent != null)
 		{
 			recent = new RecentRate();
+			sinceBreak = null;
 		}
+	}
+
+	/** Called while the player has stopped training. */
+	void stopped()
+	{
+		stopped = true;
+	}
+
+	private void updateRecent(int xp)
+	{
+		if (stopped)
+		{
+			sinceBreak = new RecentRate();
+			stopped = false;
+		}
+		else if (sinceBreak != null && skillTime - lastDropTime > LONGEST_WALK)
+		{
+			sinceBreak = new RecentRate();
+		}
+		lastDropTime = skillTime;
+		// The average from before the break knows better what's a one-off reward
+		if (recent.add(xp, skillTime) && sinceBreak != null)
+		{
+			sinceBreak.add(xp, skillTime);
+			if (sinceBreak.isReady() && (sinceBreak.getDrops() >= TRAINING_DROPS || sinceBreak.getSeconds() >= TRAINING_SECONDS))
+			{
+				recent = sinceBreak;
+				sinceBreak = null;
+			}
+		}
+	}
+
+	private int getSessionXpHr()
+	{
+		return (int) (sessionXp * 3600.0 / Math.max(60, sessionTime / 1000));
 	}
 
 	void finishLap(Courses course, Client client)
@@ -256,6 +306,8 @@ class XpStateSingle
 			return false;
 		}
 
+		sessionXp += actionExp;
+
 		if (actionsHistoryInitialized)
 		{
 			actionExps[actionExpIndex] = actionExp;
@@ -277,7 +329,7 @@ class XpStateSingle
 		lastChangeMillis = System.currentTimeMillis();
 		if (recent != null)
 		{
-			recent.add(actionExp, skillTime);
+			updateRecent(actionExp);
 		}
 
 		return true;
@@ -309,6 +361,10 @@ class XpStateSingle
 
 	public void tick(long delta)
 	{
+		if (sessionXp > 0)
+		{
+			sessionTime += delta;
+		}
 		// Don't tick skills that have not gained XP or have been reset.
 		if (xpGainedSinceReset <= 0)
 		{
@@ -328,6 +384,7 @@ class XpStateSingle
 			.xpRemainingToGoal(getXpRemaining())
 			.xpPerHour(getXpHr())
 			.skillProgressToGoal(getSkillProgress())
+			.sessionXpPerHour(getSessionXpHr())
 			.lapXp(laps == null ? 0 : laps.getLapXp())
 			.actionsInSession(laps == null ? actions : laps.getDone())
 			.actionsRemainingToGoal(laps == null ? getActionsRemaining() : AgilityLaps.count(getXpRemaining(), laps.getLapXp()))
@@ -349,6 +406,9 @@ class XpStateSingle
 		save.xpGainedSinceReset = xpGainedSinceReset;
 		save.time = skillTime;
 		save.recent = recent == null ? null : recent.save();
+		save.lastXpAt = lastChangeMillis;
+		save.sessionXp = sessionXp;
+		save.sessionTime = sessionTime;
 		return save;
 	}
 
@@ -362,5 +422,9 @@ class XpStateSingle
 		{
 			recent.restore(save.recent, skillTime);
 		}
+		lastChangeMillis = save.lastXpAt;
+		// Saves from before 1.2.1 only have what's since the last XP/hr reset.
+		sessionXp = save.sessionXp > 0 ? save.sessionXp : save.xpGainedSinceReset;
+		sessionTime = save.sessionXp > 0 ? save.sessionTime : save.time;
 	}
 }

@@ -77,11 +77,11 @@ public class SillySetupsTest
 	}
 
 	@Test
-	public void everySkillAddedAndOneTargetWithALimitOfOne() throws Exception
+	public void everySkillAddedAndOneTarget() throws Exception
 	{
 		for (CanvasBox box : WITH_LIMIT)
 		{
-			start(box, 1);
+			start(box, 0);
 			for (Skill skill : Skill.values())
 			{
 				if (skill == Skill.STRENGTH)

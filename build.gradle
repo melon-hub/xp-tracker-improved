@@ -61,8 +61,15 @@ test {
 	maxHeapSize = '2g'
 	// Gradle deals the test classes out in order of name, so with four workers SameAsPart1Test to 4 run side by side
 	maxParallelForks = Math.min(4, Runtime.runtime.availableProcessors())
+	// RuneLite's own look, in every test
+	systemProperty 'swing.defaultlaf', 'net.runelite.client.ui.laf.RuneLiteLAF'
+	systemProperty 'flatlaf.uiScale.enabled', 'false'
 	// With -Pdisplay, PanelWindowTest clicks around in a real window too
 	systemProperty 'java.awt.headless', !project.hasProperty('display')
+	// For everyday changes: everything but the long comparisons, which SameAsXpTrackerTest does a few of
+	if (project.hasProperty('quick')) {
+		filter.excludeTestsMatching '*SameAsPart*'
+	}
 	// DocsTest reads these, so it runs again when one changes
 	inputs.files(fileTree('.') { include '*.md', 'runelite-plugin.properties', '.github/**', 'images/**', 'src/**/*.java' })
 	// How long RandomPlayTest plays

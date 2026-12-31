@@ -40,6 +40,7 @@ import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import java.util.stream.Collectors;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
@@ -76,6 +77,7 @@ import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.ui.components.DragAndDropReorderPane;
 import net.runelite.client.ui.components.ProgressBar;
+import net.runelite.client.ui.laf.RuneLiteLAF;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayManager;
 import org.mockito.MockSettings;
@@ -135,11 +137,22 @@ public abstract class Tracker
 	public boolean noProfile;
 	/** Runs once, halfway through saving the session, after it was read but before it's written. */
 	public Runnable whileSaving;
+	/** RuneLite only sends a plugin events once it has started. */
+	private boolean starting;
 
 	public static final Color GAME = new Color(70, 90, 45);
 	private static final Gson GSON = new Gson();
 	private static final SkillIconManager ICONS = new SkillIconManager();
 	private static final Map<Method, MethodHandle> DEFAULTS = new ConcurrentHashMap<>();
+
+	static
+	{
+		// The pictures are drawn in Swing's own look
+		if (UIManager.getLookAndFeel() instanceof RuneLiteLAF)
+		{
+			UIManager.put("LabelUI", LazyLabelUI.class.getName());
+		}
+	}
 
 	protected abstract Class<?> configClass();
 
@@ -241,7 +254,10 @@ public abstract class Tracker
 		event.setKey(key);
 		event.setOldValue(value == null ? configured.remove(key) : configured.put(key, value));
 		event.setNewValue(value);
-		send(event);
+		if (!starting)
+		{
+			send(event);
+		}
 	}
 
 	private Object game(String method, Object[] args)
@@ -530,8 +546,15 @@ public abstract class Tracker
 			}
 		});
 		create(injector);
-		startUp();
+		start();
 		return this;
+	}
+
+	private void start() throws Exception
+	{
+		starting = true;
+		startUp();
+		starting = false;
 	}
 
 	// What RuneLite and the game do
@@ -662,7 +685,7 @@ public abstract class Tracker
 	public void toggleOffAndOn() throws Exception
 	{
 		shutDown();
-		startUp();
+		start();
 		// RuneLite starts plugins mid-session without a login, so the next ticks set it up
 		tick();
 		tick();

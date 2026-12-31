@@ -40,6 +40,7 @@ public class SavedNamesTest
 			"canvasStat2",
 			"currentLevelOnIcon",
 			"defaultBarColor",
+			"hideAfter",
 			"hideMaxed",
 			"idleAfter",
 			"intermediateLevelMarkers",
@@ -70,7 +71,7 @@ public class SavedNamesTest
 	public void choices()
 	{
 		assertEquals(List.of("ONE_BOX", "SLIM_BARS", "CLASSIC"), names(CanvasBox.values()));
-		assertEquals(List.of("TIME_TO_LEVEL", "XP_GAINED", "XP_HOUR", "XP_LEFT", "ACTIONS_LEFT", "ACTIONS_HOUR", "ACTIONS_DONE", "NOTHING"),
+		assertEquals(List.of("TIME_TO_LEVEL", "XP_GAINED", "XP_HOUR", "SESSION_HOUR", "XP_LEFT", "ACTIONS_LEFT", "ACTIONS_HOUR", "ACTIONS_DONE", "NOTHING"),
 			names(XpPanelLabel.values()));
 		assertEquals(List.of("PERCENTAGE", "TIME_TO_LEVEL", "HOURS_TO_LEVEL"), names(XpProgressBarLabel.values()));
 		assertEquals(List.of("RUNELITE", "METALS", "HEAT_UP", "TRAFFIC_LIGHT"), names(DefaultBarColor.values()));
@@ -121,8 +122,8 @@ public class SavedNamesTest
 	@Test
 	public void session() throws Exception
 	{
-		final String saved = "{\"skills\":{\"ATTACK\":{\"s\":496254,\"br\":20,\"ar\":10,\"t\":1000,\"r\":[60,90,10,3,0,0]}},\"compactViewSkills\":[\"ATTACK\"],"
-			+ "\"overall\":{\"s\":497408,\"br\":20,\"ar\":10,\"t\":1000}}";
+		final String saved = "{\"skills\":{\"ATTACK\":{\"s\":496254,\"br\":20,\"ar\":10,\"t\":1000,\"r\":[60,90,10,3,0,0],\"l\":1700000000000,\"sx\":30,\"st\":2000}},\"compactViewSkills\":[\"ATTACK\"],"
+			+ "\"overall\":{\"s\":497408,\"br\":20,\"ar\":10,\"t\":1000,\"l\":0,\"sx\":30,\"st\":2000}}";
 		final XpSave save = new Gson().fromJson(saved, XpSave.class);
 		assertEquals(saved, new Gson().toJson(save));
 		assertTrue(SavedSession.isWhole(save));
@@ -131,6 +132,9 @@ public class SavedNamesTest
 		assertEquals(10, save.skills.get(Skill.ATTACK).xpGainedSinceReset);
 		assertEquals(1000, save.skills.get(Skill.ATTACK).time);
 		assertArrayEquals(new int[]{60, 90, 10, 3, 0, 0}, save.skills.get(Skill.ATTACK).recent);
+		assertEquals(1_700_000_000_000L, save.skills.get(Skill.ATTACK).lastXpAt);
+		assertEquals(30, save.skills.get(Skill.ATTACK).sessionXp);
+		assertEquals(2000, save.skills.get(Skill.ATTACK).sessionTime);
 
 		// Under the key it has now
 		final ReplicaTracker tracker = new ReplicaTracker();

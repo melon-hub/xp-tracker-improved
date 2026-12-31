@@ -230,6 +230,8 @@ public class ComingBackTest
 			"{\"skills\":{\"ATTACK\":{\"s\":496254,\"br\":-5,\"ar\":10,\"t\":1000}},\"overall\":" + one + "}",
 			"{\"skills\":{\"ATTACK\":{\"s\":496254,\"br\":0,\"ar\":-10,\"t\":1000}},\"overall\":" + one + "}",
 			"{\"skills\":{\"ATTACK\":{\"s\":496254,\"br\":0,\"ar\":10,\"t\":-1000}},\"overall\":" + one + "}",
+			"{\"skills\":{\"ATTACK\":{\"s\":496254,\"br\":0,\"ar\":10,\"t\":1000,\"sx\":-5}},\"overall\":" + one + "}",
+			"{\"skills\":{\"ATTACK\":{\"s\":496254,\"br\":0,\"ar\":10,\"t\":1000,\"st\":-5}},\"overall\":" + one + "}",
 			"{\"skills\":{\"ATTACK\":{\"s\":200000001,\"br\":0,\"ar\":10,\"t\":1000}},\"overall\":" + one + "}",
 			"{\"skills\":{},\"overall\":{\"s\":496254,\"br\":0,\"ar\":-10,\"t\":1000}}",
 			"{\"skills\":{},\"overall\":{\"s\":496254,\"br\":0,\"ar\":10,\"t\":-1000}}"})

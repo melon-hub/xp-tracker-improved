@@ -37,6 +37,7 @@ public enum XpPanelLabel
 
 	XP_GAINED("XP Gained", "XP gained", snap -> format(snap.getXpGainedInSession())),
 	XP_HOUR("XP/hr", "XP per hour", snap -> format(snap.getXpPerHour())),
+	SESSION_HOUR("Session/hr", "Session XP per hour", snap -> format(snap.getSessionXpPerHour())),
 	XP_LEFT("XP Left", "XP left", snap -> format(snap.getXpRemainingToGoal())),
 
 	ACTIONS_LEFT("Actions", "Actions left", snap -> format(snap.getActionsRemainingToGoal())),

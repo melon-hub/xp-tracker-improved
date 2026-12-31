@@ -82,6 +82,12 @@ class XpInfoBoxOverlay extends OverlayPanel
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
+		if (isStopped())
+		{
+			// The box stays in RuneLite's list, so it comes back in the same place.
+			return null;
+		}
+
 		iconXpSplitPanel.getChildren().clear();
 
 		//Setting the font to rs small font so that the overlay isn't huge
@@ -177,6 +183,11 @@ class XpInfoBoxOverlay extends OverlayPanel
 	public void onMouseOver()
 	{
 		plugin.showDetails(skill);
+	}
+
+	boolean isStopped()
+	{
+		return plugin.isStopped(skill);
 	}
 
 	XpSnapshotSingle getSnapshot()

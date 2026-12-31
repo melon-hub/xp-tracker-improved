@@ -53,6 +53,8 @@ public class RandomPlayTest
 	private final Map<String, Set<Skill>> removed = new HashMap<>();
 	private final Map<Skill, Long> reachedAt = new EnumMap<>(Skill.class);
 	private final Map<Skill, Long> trainedAt = new EnumMap<>(Skill.class);
+	/** When each skill was last trained, added, given a target or shown at login. */
+	private final Map<Skill, Long> usedAt = new EnumMap<>(Skill.class);
 	/** Skills that can show, because they were trained, added or given a target since the start. */
 	private final Set<Skill> started = EnumSet.noneOf(Skill.class);
 
@@ -102,6 +104,8 @@ public class RandomPlayTest
 			tracker.xp.put(skill, LEVEL_70 + 1000);
 		}
 		tracker.settings.put("showTrainedSkills", false);
+		tracker.settings.remove("hideAfter");
+		tracker.settings.remove("resetSkillRateAfter");
 		tracker.settings.put("canvasBox", style.name());
 		tracker.launch().login().pass(1000);
 	}
@@ -110,6 +114,7 @@ public class RandomPlayTest
 	{
 		reachedAt.clear();
 		trainedAt.clear();
+		usedAt.clear();
 		started.clear();
 	}
 
@@ -176,7 +181,13 @@ public class RandomPlayTest
 					added().add(skill);
 					removed().remove(skill);
 					started.add(skill);
-					onlyChanged(before, skill);
+					usedAt.put(skill, FakeClock.now());
+					assertTrue("added, but it isn't shown", screen().contains(skill));
+					if (limit == 0 || style == CanvasBox.CLASSIC)
+					{
+						// With a limit, it can take another's place.
+						onlyChanged(before, skill);
+					}
 				}
 				break;
 			case REMOVE:
@@ -223,43 +234,43 @@ public class RandomPlayTest
 				}
 				break;
 			case BREAK:
-				tracker.pass(MINUTE * (1 + random.nextInt(3)));
+				tracker.pass(MINUTE * (1 + random.nextInt(12)));
 				break;
 			case STOP:
 				stop();
 				break;
 			case HOP:
 				tracker.hop();
-				loggedIn();
+				loggedIn(false);
 				break;
 			case RELOG:
 				tracker.logout();
 				tracker.pass(5000);
 				tracker.login();
-				loggedIn();
+				loggedIn(true);
 				break;
 			case RESTART:
 				tracker.autosave();
 				tracker.restart();
 				forgetSession();
-				loggedIn();
+				loggedIn(true);
 				break;
 			case OFF_AND_ON:
 				tracker.toggleOffAndOn();
 				forgetSession();
-				loggedIn();
+				loggedIn(true);
 				break;
 			case OTHER_ACCOUNT:
 				account = 3 - account;
 				tracker.switchTo(account, otherWorld ? WorldType.DEADMAN : WorldType.MEMBERS);
 				forgetSession();
-				loggedIn();
+				loggedIn(true);
 				break;
 			case OTHER_WORLD:
 				otherWorld = !otherWorld;
 				tracker.hopTo(otherWorld ? WorldType.DEADMAN : WorldType.MEMBERS);
 				forgetSession();
-				loggedIn();
+				loggedIn(true);
 				break;
 			case STYLE:
 				style = CanvasBox.values()[random.nextInt(3)];
@@ -283,7 +294,7 @@ public class RandomPlayTest
 	}
 
 	/** Targets and added skills show before any XP, as long as the player didn't remove them. */
-	private void loggedIn()
+	private void loggedIn(boolean again)
 	{
 		tracker.tick();
 		tracker.tick();
@@ -295,7 +306,11 @@ public class RandomPlayTest
 			if ((target || added().contains(skill)) && !removed().contains(skill))
 			{
 				started.add(skill);
-				assertTrue(skill + " isn't shown after logging in", now.contains(skill) || limit > 0 && style != CanvasBox.CLASSIC && !added().contains(skill));
+				if (again || !usedAt.containsKey(skill))
+				{
+					usedAt.put(skill, FakeClock.now());
+				}
+				assertTrue(skill + " isn't shown after logging in", now.contains(skill) || isStopped(skill) || limit > 0 && style != CanvasBox.CLASSIC);
 			}
 		}
 	}
@@ -310,6 +325,7 @@ public class RandomPlayTest
 		tracker.gain(skill, xp);
 		started.add(skill);
 		trainedAt.put(skill, FakeClock.now());
+		usedAt.put(skill, FakeClock.now());
 		if (target != null && tracker.xp.get(skill) >= target.getEndXp() && tracker.xp.get(skill) - xp < target.getEndXp())
 		{
 			reachedAt.put(skill, FakeClock.now());
@@ -322,6 +338,7 @@ public class RandomPlayTest
 		assertTrue(tracker.typeTarget(skill, typed));
 		removed().remove(skill);
 		started.add(skill);
+		usedAt.put(skill, FakeClock.now());
 		reachedAt.remove(skill);
 		assertTrue("its new target isn't shown", limit > 0 || screen().contains(skill));
 	}
@@ -368,6 +385,11 @@ public class RandomPlayTest
 			tracker.tick();
 			assertTrue("the box changed size while nothing was trained", !reachedAt.isEmpty() || !before.equals(screen()) || Objects.equals(size, draw()));
 		}
+	}
+
+	private boolean isStopped(Skill skill)
+	{
+		return FakeClock.now() - usedAt.getOrDefault(skill, 0L) >= 10 * MINUTE;
 	}
 
 	private Set<Skill> justReached()
@@ -425,10 +447,10 @@ public class RandomPlayTest
 			final boolean stillTrained = reachedAt.containsKey(skill) && (style == CanvasBox.CLASSIC || FakeClock.now() - trainedAt.getOrDefault(skill, 0L) < 4 * MINUTE);
 			assertTrue("nobody asked for " + skill, !shown || target || just.contains(skill) || stillTrained || added().contains(skill)
 				|| showTrained && style != CanvasBox.CLASSIC);
-			assertTrue(skill + " is missing", shown || style == CanvasBox.CLASSIC || !started.contains(skill) || removed().contains(skill)
-				|| !added().contains(skill) && (limit > 0 || !target && !just.contains(skill)));
+			assertFalse(skill + " wasn't trained for 10 minutes", shown && isStopped(skill) && !just.contains(skill));
+			assertTrue(skill + " is missing", shown || isStopped(skill) || style == CanvasBox.CLASSIC || !started.contains(skill) || removed().contains(skill)
+				|| limit > 0 || !added().contains(skill) && !target && !just.contains(skill));
 		}
-		onScreen.removeAll(added());
 		assertTrue("more than the limit: " + onScreen, limit == 0 || style == CanvasBox.CLASSIC || onScreen.size() <= limit);
 		if (style != CanvasBox.CLASSIC)
 		{

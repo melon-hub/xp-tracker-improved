@@ -145,12 +145,10 @@ public class CanvasPickedTest
 				tracker.gain(FISHING, 40);
 				check(box + ", target", STRENGTH);
 				choose(sidePanel, "Add to canvas");
-				check(box + ", added", STRENGTH, FISHING);
-				trainAll();
-				check(box + ", added and trained", STRENGTH, FISHING);
+				check(box + ", added", FISHING);
 				choose(sidePanel, "Remove from canvas");
 				trainAll();
-				check(box + ", removed", STRENGTH);
+				check(box + ", removed, and nothing takes its place");
 			}
 		}
 	}
@@ -172,7 +170,7 @@ public class CanvasPickedTest
 			tracker.gain(STRENGTH, 400);
 			assertEquals(EnumSet.of(STRENGTH), menuMatchesScreen("Fishing has no room"));
 			choose(sidePanel, "Add to canvas");
-			assertEquals(EnumSet.of(STRENGTH, FISHING), menuMatchesScreen("added"));
+			assertEquals("adding always shows it", EnumSet.of(FISHING), menuMatchesScreen("added"));
 		}
 	}
 
@@ -262,17 +260,16 @@ public class CanvasPickedTest
 			tracker.gain(FISHING, 40);
 			assertEquals(EnumSet.of(FISHING), menuMatchesScreen("trained"));
 			tracker.choose(STRENGTH, "Add to canvas");
-			assertEquals(EnumSet.of(STRENGTH, FISHING), menuMatchesScreen("added, so it isn't counted"));
+			assertEquals(EnumSet.of(STRENGTH), menuMatchesScreen("added"));
 			tracker.choose(STRENGTH, "Remove from canvas");
-			assertEquals(EnumSet.of(FISHING), menuMatchesScreen("removed again"));
-			tracker.choose(FISHING, "Remove from canvas");
+			assertEquals(EnumSet.noneOf(Skill.class), menuMatchesScreen("removed again"));
 			tracker.typeTarget(SLAYER, "85");
 			assertEquals("a new target goes in the empty place", EnumSet.of(SLAYER), menuMatchesScreen("Slayer"));
 		}
 	}
 
 	@Test
-	public void addedBackIsntCounted() throws Exception
+	public void addedBackIsCounted() throws Exception
 	{
 		tracker.settings.put("skillsToShow", 1);
 		tracker.typeTarget(STRENGTH, "80");
@@ -289,7 +286,7 @@ public class CanvasPickedTest
 			tracker.gain(ATTACK, 40);
 			menuMatchesScreen("hit " + hit);
 		}
-		assertEquals(EnumSet.of(STRENGTH, ATTACK), menuMatchesScreen("training both"));
+		assertEquals(EnumSet.of(STRENGTH), menuMatchesScreen("training both"));
 	}
 
 	/** Random play and menu clicks in every style, with every setting that decides what's shown. */
@@ -320,7 +317,7 @@ public class CanvasPickedTest
 				}
 				else if (step == 2)
 				{
-					did = "Max targets shown";
+					did = "Max skills shown";
 					tracker.settings.put("skillsToShow", random.nextInt(4));
 				}
 				else if (step == 3)
@@ -368,6 +365,8 @@ public class CanvasPickedTest
 					{
 						tracker.choose(skill, option);
 					}
+					// Two clicks are never at the same moment
+					tracker.pass(1);
 					assertEquals(at + ", then " + option + " " + skill, !remove, menuMatchesScreen(at).contains(skill));
 				}
 			}
@@ -581,11 +580,10 @@ public class CanvasPickedTest
 	}
 
 	@Test
-	public void addedBeforeARestartStillCountsAsAdded() throws Exception
+	public void addedBeforeARestartStaysWhenItsTargetIsCleared() throws Exception
 	{
 		tracker.choose(FISHING, "Add to canvas");
 		tracker.restart();
-		tracker.settings.put("skillsToShow", 1);
 		tracker.typeTarget(STRENGTH, "80");
 		tracker.gain(STRENGTH, 40);
 		tracker.typeTarget(FISHING, "80");

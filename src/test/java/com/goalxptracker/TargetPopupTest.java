@@ -9,6 +9,7 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -61,6 +62,14 @@ public class TargetPopupTest
 		tracker.xp.put(ATTACK, LEVEL_66);
 		tracker.launch().login().pass(1000);
 		tracker.gain(ATTACK, 100);
+	}
+
+	/** The settings that were changed, without the plugin's own note that it changed a default. */
+	private Map<String, String> picked()
+	{
+		final Map<String, String> picked = new HashMap<>(tracker.configured);
+		picked.remove("newResetTime");
+		return picked;
 	}
 
 	private void showsGoal(int start, int end)
@@ -320,7 +329,7 @@ public class TargetPopupTest
 			assertEquals(where, 0, count(after, YELLOW));
 			assertEquals(where, count(before, own), count(after, own));
 		});
-		assertTrue("nothing left behind", tracker.configured.isEmpty());
+		assertTrue("nothing left behind", picked().isEmpty());
 	}
 
 	/** A light colour changes nothing about the text: it's white, with nothing missing, in the same places. */
@@ -426,7 +435,7 @@ public class TargetPopupTest
 	{
 		enterTarget("70");
 		press(find(tracker.popup(ATTACK), "Metals"));
-		assertEquals(Map.of("barColor_ATTACK", "METALS"), tracker.configured);
+		assertEquals(Map.of("barColor_ATTACK", "METALS"), picked());
 		int start = LEVEL_66 + 100;
 		int[] metals = {0xCE885C, 0x6260B0, 0x349654, 0x62C0DC, 0xD0382A};
 		for (int i = 0; i < metals.length; i++)
@@ -468,7 +477,7 @@ public class TargetPopupTest
 		tracker.gain(FISHING, 100);
 		press(find(tracker.popup(ATTACK), "Heat up"));
 		press(find(tracker.popup(ATTACK), "Replace all skill colours"));
-		assertEquals("shows as the default on the settings page", Map.of("defaultBarColor", "HEAT_UP"), tracker.configured);
+		assertEquals("shows as the default on the settings page", Map.of("defaultBarColor", "HEAT_UP"), picked());
 		assertNotEquals(SkillColor.FISHING.getColor(), tracker.row(FISHING).getProgressBar().getForeground());
 		press(find(tracker.popup(ATTACK), "#ECCC48"));
 		press(find(tracker.popup(ATTACK), "Replace all skill colours"));
@@ -476,7 +485,7 @@ public class TargetPopupTest
 		assertEquals(YELLOW, tracker.row(FISHING).getProgressBar().getForeground().getRGB());
 		press(find(tracker.popup(ATTACK), "default"));
 		press(find(tracker.popup(ATTACK), "Replace all skill colours"));
-		assertEquals(Map.of("defaultBarColor", "RUNELITE"), tracker.configured);
+		assertEquals(Map.of("defaultBarColor", "RUNELITE"), picked());
 		assertEquals(SkillColor.FISHING.getColor(), tracker.row(FISHING).getProgressBar().getForeground());
 	}
 
@@ -504,7 +513,7 @@ public class TargetPopupTest
 	{
 		tracker.gain(FISHING, 100);
 		press(find(tracker.popup(ATTACK), "#ECCC48"));
-		assertEquals(Map.of("barColor_ATTACK", "#ECCC48"), tracker.configured);
+		assertEquals(Map.of("barColor_ATTACK", "#ECCC48"), picked());
 		tracker.restart();
 		assertEquals(YELLOW, bar(tracker).getForeground().getRGB());
 		assertEquals(SkillColor.FISHING.getColor(), tracker.row(FISHING).getProgressBar().getForeground());

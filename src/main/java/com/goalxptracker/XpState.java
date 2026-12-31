@@ -161,7 +161,7 @@ class XpState
 			// When pauseSkillAfter is 0, it is effectively disabled
 			if (lastChangeMillis != 0 && (now - lastChangeMillis) >= resetAfterMillis)
 			{
-				state.resetPerHour();
+				state.stopped();
 			}
 		}
 	}

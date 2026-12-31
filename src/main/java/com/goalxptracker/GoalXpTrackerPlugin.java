@@ -109,6 +109,7 @@ public class GoalXpTrackerPlugin extends Plugin
 	static final String MENUOP_CHANGE_TARGET = "Change target";
 	static final String MENUOP_CLEAR_TARGET = "Clear target";
 	private static final String SAVED_SESSION_KEY = "state";
+	private static final String NEW_RESET_TIME_KEY = "newResetTime";
 	/** When "Show as idle after" is off, XP after this many minutes without any counts as starting to train again. */
 	private static final int STARTS_AFTER_MINUTES = 3;
 	/** A skill added to the game later has no in-game goal here until its varp is listed. */
@@ -193,6 +194,8 @@ public class GoalXpTrackerPlugin extends Plugin
 	private long lastTickMillis = 0;
 	/** The target popup reads this on Swing's thread. */
 	private volatile int initializeTracker;
+	/** True from logging out until the next login is set up. A world hop doesn't count. */
+	private boolean loggedOut;
 
 	private final XpPauseState xpPauseState = new XpPauseState();
 
@@ -211,6 +214,7 @@ public class GoalXpTrackerPlugin extends Plugin
 		{
 			lastTickMillis = System.currentTimeMillis();
 		}
+		useNewResetTime();
 		xpPanel = new XpPanel(this, xpTrackerConfig, client, skillIconManager);
 		settingsPanel = new SettingsPanel(this, xpTrackerConfig, configManager, client, skillIconManager);
 		sidebarPanel = new SidebarPanel(xpPanel, settingsPanel);
@@ -275,9 +279,26 @@ public class GoalXpTrackerPlugin extends Plugin
 		}
 	}
 
+	/**
+	 * "Reset XP/hr if idle" was off by default before 1.2.1. RuneLite saves defaults, so players from before would keep that. This
+	 * turns it on once in each RuneLite profile, so it stays off for anyone who turns it off after that.
+	 */
+	private void useNewResetTime()
+	{
+		if (configManager.getConfiguration(CONFIG_GROUP, NEW_RESET_TIME_KEY) == null)
+		{
+			configManager.setConfiguration(CONFIG_GROUP, NEW_RESET_TIME_KEY, "true");
+			if ("0".equals(configManager.getConfiguration(CONFIG_GROUP, "resetSkillRateAfter")))
+			{
+				configManager.setConfiguration(CONFIG_GROUP, "resetSkillRateAfter", "10");
+			}
+		}
+	}
+
 	@Subscribe
 	public void onProfileChanged(ProfileChanged event)
 	{
+		useNewResetTime();
 		SwingUtilities.invokeLater(this::closeBarColorPicker);
 		SwingUtilities.invokeLater(settingsPanel::profileChanged);
 		SwingUtilities.invokeLater(xpPanel::updateBarColors);
@@ -437,10 +458,21 @@ public class GoalXpTrackerPlugin extends Plugin
 		return xpTrackerConfig.showTrainedSkills() || canvasSkills.isAdded(skill) || hasTargetOrReached(skill);
 	}
 
+	/** Whether it's hidden because it hasn't been trained for a while. */
+	boolean isStopped(Skill skill)
+	{
+		return canvasSkills.isStopped(skill, hideAfter());
+	}
+
+	private long hideAfter()
+	{
+		return xpTrackerConfig.hideAfter() * 60_000L;
+	}
+
 	List<CanvasRow> getCanvasRows()
 	{
 		// Leave out skills whose XP isn't known. One can be added before that.
-		return canvasSkills.get(this::hasGoal).stream().filter(s -> isPicked(s) && xpState.isInitialized(s)).map(this::canvasRow).collect(Collectors.toList());
+		return canvasSkills.get(this::hasGoal).stream().filter(s -> isPicked(s) && !isStopped(s) && xpState.isInitialized(s)).map(this::canvasRow).collect(Collectors.toList());
 	}
 
 	/** Gives Classic boxes the same hover as the other styles. */
@@ -455,7 +487,7 @@ public class GoalXpTrackerPlugin extends Plugin
 
 	List<CanvasRow> fitCanvasRows(List<CanvasRow> rows)
 	{
-		return canvasSkills.fit(rows, xpTrackerConfig.skillsToShow());
+		return canvasSkills.fit(rows, xpTrackerConfig.skillsToShow(), hideAfter());
 	}
 
 	/** Milliseconds since its last XP, or 0 when it has none. */
@@ -515,6 +547,10 @@ public class GoalXpTrackerPlugin extends Plugin
 		else if (state == GameState.LOGGING_IN || state == GameState.HOPPING)
 		{
 			initializeTracker = 2;
+		}
+		else if (state == GameState.LOGIN_SCREEN)
+		{
+			loggedOut = true;
 		}
 	}
 
@@ -653,7 +689,7 @@ public class GoalXpTrackerPlugin extends Plugin
 	 */
 	boolean hasOverlay(final Skill skill)
 	{
-		return canvasBox == CanvasBox.CLASSIC ? hasClassicBox(skill) : isPicked(skill) && canvasSkills.isShown(skill, xpTrackerConfig.skillsToShow());
+		return !isStopped(skill) && (canvasBox == CanvasBox.CLASSIC ? hasClassicBox(skill) : isPicked(skill) && canvasSkills.isShown(skill, xpTrackerConfig.skillsToShow()));
 	}
 
 	private boolean hasClassicBox(Skill skill)
@@ -1013,9 +1049,10 @@ public class GoalXpTrackerPlugin extends Plugin
 				if ((getTarget(skill) != null || canvasSkills.isWanted(skill)) && !isHiddenMaxed(skill))
 				{
 					giveGoal(skill);
-					canvasSkills.showAtLogin(skill);
+					canvasSkills.showAtLogin(skill, loggedOut);
 				}
 			}
+			loggedOut = false;
 			// Classic may have been picked before the targets were loaded.
 			addClassicBoxes();
 		}

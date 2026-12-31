@@ -64,11 +64,12 @@ You see each change in the previews as you make it. Click an orange heading to o
 
 - **1, the style:** Here's [what each one looks like](#choose-a-style).
 - **2, the stats:** Pick another one from the list. It changes for every skill.
-- **3, Max targets shown:** Set it to 1 to only see the target you're training. Skills you added yourself always show too.
-- **4, Show any skill you train:** A skill without a target shows up when you train it.
-- **5, Notify at target:** RuneLite doesn't send these while you're playing, unless you [change one thing](#get-a-notification).
+- **3, Max skills shown:** Set it to 1 to only see the skill you're training.
+- **4, Hide if idle for:** A skill leaves the canvas when you haven't trained it for this long. It comes back when you train it.
+- **5, Show any skill you train:** A skill without a target shows up when you train it.
+- **6, Notify at target:** RuneLite doesn't send these while you're playing, unless you [change one thing](#get-a-notification).
 
-Max targets shown and Show any skill you train only work with One box and Slim bars.
+Max skills shown, Show as idle after and Show any skill you train only work with One box and Slim bars.
 
 **Side panel** is what each skill shows in the Tracker tab.
 
@@ -128,7 +129,7 @@ Clearing also takes the skill off the canvas, unless you added it yourself or yo
 
 One box and Slim bars show it in gold for 10 minutes. After that, the skill counts to your in-game goal or your next level. It leaves the canvas once it goes idle.
 
-Classic doesn't turn gold. It goes straight to your in-game goal or your next level. Its box stays until you remove it or restart RuneLite.
+Classic doesn't turn gold. It goes straight to your in-game goal or your next level. Its box leaves when you've stopped training the skill, like any other.
 
 ### Get a notification
 
@@ -168,27 +169,34 @@ You choose the two stats each skill shows by clicking them in the preview at the
 
 You'll see the skills you set a target for, as soon as you log in. To see another one, right-click it in the skills tab and choose **Add to canvas**. Training a skill or setting a goal in the game doesn't add it.
 
-If you'd rather see everything you train, turn on **Show any skill you train**. This works with One box and Slim bars. A skill leaves again once you've gone 10 minutes without XP in it and gain XP in another one. It stays if it has an in-game goal.
+If you'd rather see everything you train, turn on **Show any skill you train**. This works with One box and Slim bars. 
+### When you stop training a skill
+
+A skill leaves the canvas after 10 minutes without XP. It comes back by itself when you train it again, and you keep your target. It's still in the side panel the whole time. This works in every style, for targets and for skills you added.
+
+Say you're alching for a target, then you go fishing. Magic leaves the canvas after 10 minutes. When you alch again, it's back.
+
+You can change the 10 minutes with **Hide if idle for**, or set it to 0 to always keep your skills on the canvas. Logging in shows your targets and the skills you added again, until you've gone 10 minutes without training them.
 
 ### Hide a skill
 
-Right-click it in the skills tab and choose **Remove from canvas**. You keep your target, and the skill stays off, even after a restart, until you add it again or set a new target.
+Right-click it in the skills tab and choose **Remove from canvas**. You keep your target. The skill stays off until you add it again or set a new target, even if you train it or restart.
 
 ### Show fewer skills
 
-Set **Max targets shown** to 1 to only see the target you're training, or to a higher number to see a few. When you stop training, the ones you trained last stay. After you log in, you'll see the ones with the highest XP/hr until you train.
+Set **Max skills shown** to 1 to only see the skill you're training, or to a higher number to see a few. The ones you trained last show first. After you log in, you'll see the ones with the highest XP/hr until you train.
 
-Skills you added yourself always show too, so [hide those](#hide-a-skill) if you don't want them. This works with One box and Slim bars.
+Skills you added yourself are part of that number too. If there's no room when you add one, it takes the place of the one you trained longest ago. This works with One box and Slim bars.
 
 ### Idle and paused skills
 
-These look alike, but they do different things. An idle skill's XP/hr drops a bit when you start again. A paused skill's XP/hr stays the same.
+These look alike, but they do different things. An idle skill's XP/hr changes when you start again. A paused skill's XP/hr stays the same.
 
 ![A skill you are training, an idle one and a paused one](images/gallery/idle.png)
 
-**Idle:** you haven't gained XP in the skill for 3 minutes. It turns grey and moves below the skills you're training. Going AFK lowers your XP/hr a bit when you start again. You can change the 3 minutes with **Show as idle after**. Skills are also grey when you log in, until you train them.
+**Idle:** you haven't gained XP in the skill for 3 minutes. It turns grey and moves below the skills you're training. If you're back within 10 minutes, your XP/hr drops a bit. After that, it [starts again](#coming-back-after-a-break). You can change the 3 minutes with **Show as idle after**. Skills are also grey when you log in, until you train them.
 
-**Paused:** the clock is stopped, so your XP/hr and time left stay the same. It starts again with your next XP in that skill. You can pause a skill yourself, or have it happen for you with **Pause if idle for**.
+**Paused:** the clock is stopped, so your XP/hr and time left stay the same. It starts again with your next XP in that skill. You can pause a skill yourself, or have it happen for you with **Pause if idle for**. A paused skill still leaves the canvas after 10 minutes.
 
 Classic doesn't show either one.
 
@@ -196,11 +204,13 @@ Classic doesn't show either one.
 
 One box and Slim bars show your skills in this order:
 
-1. Skills you're training that have a target or an in-game goal.
-2. Other skills you're training.
+1. What you're training now.
+2. Skills you trained just before that.
 3. Idle skills.
 
-In each group, the highest XP/hr is on top. Two skills only swap when one is clearly faster, so they don't jump around.
+When you switch to another skill, it moves to the top after about 30 seconds.
+
+If you're training a few skills together, the ones with a target or an in-game goal come first. After that, the highest XP/hr is on top. Two skills only swap when one is clearly faster, so they don't jump around.
 
 ### Hover, right-click and move
 
@@ -240,7 +250,9 @@ You can change all of these in [the Settings tab](#the-settings-tab).
 | Setting | Starts as | What it does |
 |---|---|---|
 | Box style | One box | How your skills look on the canvas. One box: all together, with a full bar for the target you're training. Slim bars: a thin bar for each skill. Classic: RuneLite's original, a box for each skill. |
-| Max targets shown | 0 (all) | The most targets One box and Slim bars show at once. The ones you're training come first. Skills you added yourself always show too. With "Show any skill you train" on, those skills count as well. 0 = all. |
+| Max skills shown | 0 (all) | The most skills One box and Slim bars show at once. The ones you're training come first. 0 = all. |
+| Show as idle after | 3 minutes | Turns a skill grey and moves it down when you haven't gained XP for this many minutes. Only in One box and Slim bars. 0 = off. |
+| Hide if idle for | 10 minutes | Takes a skill off the canvas when you haven't gained XP for this many minutes. It comes back when you train it, and you keep its target. 0 = off. |
 | Show any skill you train | Off | One box and Slim bars also show skills you're training that don't have a target. With this off, they only show skills you set a target for or add to the canvas. |
 | Show current level | On | Shows your current level in yellow. One box and Classic only show it if the bar covers more than one level. |
 | First stat | XP per hour | Any of [the stats below](#the-stats-you-can-choose) |
@@ -278,8 +290,7 @@ You can change all of these in [the Settings tab](#the-settings-tab).
 |---|---|---|
 | Pause on logout | On | Stops the clock while you're logged out, so your XP/hr doesn't drop. |
 | Pause if idle for | 0 (off) | Pauses a skill after this many minutes without XP. 0 = off. |
-| Reset XP/hr if idle | 0 (off) | Starts a skill's XP/hr again after this many minutes without XP, including time logged out. 0 = off. |
-| Show as idle after | 3 minutes | Turns a skill grey and moves it down when you haven't gained XP for this many minutes. Only in One box and Slim bars. 0 = off. |
+| Reset XP/hr if idle | 10 minutes | Starts a skill's XP/hr again when you come back after this many minutes without XP, including time logged out. It doesn't do this for Farming or bird houses, because the wait is part of those. 0 = off. |
 | Save between sessions | On | Keeps your XP gained and XP/hr when you close RuneLite. Playing with this off clears what was saved before. |
 | Don't track level 99 skills | Off | Leaves out skills that are level 99 or higher, unless you've set a target for them. |
 <!-- end -->
@@ -291,6 +302,7 @@ You can change all of these in [the Settings tab](#the-settings-tab).
 | Time left (TTL) | How long until your target at your current XP/hr |
 | XP gained | Your XP since you started, or since you last reset the skill |
 | XP per hour | How fast you're going |
+| Session XP per hour | Your average since you started, or since you last reset the skill, breaks included |
 | XP left | How much XP until your target |
 | Actions left | About how many more times you have to do what you're doing |
 | Actions per hour | How many you do in an hour |
@@ -307,15 +319,27 @@ Your XP/hr is based on what you're training right now, not your whole session. W
 
 It's an estimate, so the first few minutes after you start or change are the roughest.
 
+### Coming back after a break
+
+If you haven't trained a skill for 10 minutes, its XP/hr starts again when you come back. So it shows how fast you're going now, not an average with your break in it. It takes about a minute to catch up, or a few minutes if your XP drops are slower. If they're more than a minute apart, it doesn't start again, and the break lowers it a bit. Until you're back, you still see how fast you were going before. You can change the 10 minutes with **Reset XP/hr if idle**, or set it to 0 to turn this off.
+
+It doesn't start again for:
+
+- Farming, because runs are hours apart
+- quick runs like bird houses, or a single teleport or lamp, because you're not really back to training it
+- a skill you paused
+
+To see your average over the whole session, breaks included, choose **Session XP per hour** as one of your stats. It's also there when you hover over a skill on the canvas. It leaves out the time a skill is paused, and the time you're logged out unless you turn off **Pause on logout**.
+
 <details>
 <summary>More about going AFK, lamps and switching methods</summary>
 
-- The clock stops after 10 minutes without XP. If you go AFK, an hour away lowers your XP/hr no more than 10 minutes would. The clock keeps going if you only gain XP now and then, like with bird houses. It's stopped while you're logged out, unless you turn off **Pause on logout**.
+- If your XP/hr doesn't start again after a break, an hour away lowers it no more than 10 minutes would. The clock keeps going if you only gain XP now and then, like with bird houses. It's stopped while you're logged out, unless you turn off **Pause on logout**.
 - In a skill you've been training, a lamp or quest reward gets you closer to your target, but doesn't change your XP/hr. If big rewards keep coming, like Giants' Foundry swords, they're part of your XP/hr. Two similar lamps a few minutes apart look the same, so your XP/hr is too high for a while. **Reset XP/hr** fixes that.
 - If you use a lamp in the first minutes of training a skill, the XP/hr will be far too high. Right-click the skill in the Tracker tab and choose **Reset XP/hr** to start again.
 - A new method has to be about 30% faster or slower before the average starts again. Smaller changes can take most of an hour to show.
 - It never looks back more than 2 hours of training. If you keep swapping between methods, it uses your last 3 hours instead, so it doesn't jump every time you swap.
-- Farming uses all the time since you last reset it, because runs are hours apart. So does the total at the top of the side panel. Going AFK lowers those two, and a big reward raises them.
+- Farming uses all the time since you last reset it, because runs are hours apart. So does the total at the top of the side panel. Going AFK lowers those two and your session's, and a big reward raises all three.
 
 </details>
 
@@ -388,9 +412,9 @@ It's [idle or paused](#idle-and-paused-skills), or you just logged in. Train it 
 
 ### I'm going AFK. How do I keep my XP/hr?
 
-Right-click the skill in the Tracker tab and choose **Pause**. With One box and Slim bars, you can also hold Shift and right-click it on the canvas. If you forget, an hour away lowers your XP/hr no more than 10 minutes would.
+Right-click the skill in the Tracker tab and choose **Pause**. With One box and Slim bars, you can also hold Shift and right-click it on the canvas. If you forget and you're away for 10 minutes or more, your XP/hr [starts again](#coming-back-after-a-break) when you're back.
 
-To have it happen by itself, set **Pause if idle for** to a few minutes. Your XP/hr still drops a little for those few minutes.
+To have it happen by itself, set **Pause if idle for** to less than 10 minutes. Your XP/hr still drops a little for those few minutes.
 
 ### Does a lamp change my time left?
 
@@ -400,7 +424,7 @@ If you haven't trained that skill yet, its XP/hr is far too high until you've tr
 
 ### Why isn't my skill on the canvas?
 
-It needs a target, or you have to add it. If it has a target and still isn't there, you may have removed it before, so choose **Add to canvas**. Also check **Max targets shown**.
+It needs a target, or you have to add it. If you haven't trained it for 10 minutes it leaves, and it's back when you [train it again](#when-you-stop-training-a-skill). If it has a target and still isn't there, you may have removed it before, so choose **Add to canvas**. Also check **Max skills shown**.
 
 ### Why did my target disappear?
 
@@ -412,7 +436,7 @@ There's nothing to go by yet. You'll see ∞ for time left until you gain XP, al
 
 ### Why doesn't my XP/hr match RuneLite's?
 
-RuneLite's is the average since you last reset it. Ours starts again when you change what you're doing. Going AFK lowers ours less, and one-off rewards don't push it up. That way your time left fits what you're doing now.
+RuneLite's is the average since you last reset it. Ours starts again when you change what you're doing or come back from a break, and one-off rewards don't push it up. That way your time left fits what you're doing now. **Session XP per hour** is closer to RuneLite's.
 
 ### Something's wrong, or I have an idea
 

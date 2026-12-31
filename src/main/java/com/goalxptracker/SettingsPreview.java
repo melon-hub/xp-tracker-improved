@@ -113,6 +113,12 @@ class SettingsPreview
 			{
 				return snapshot;
 			}
+
+			@Override
+			boolean isStopped()
+			{
+				return false;
+			}
 		};
 		classicBox.leaveRoomAfterText(SettingsChoice.ARROW);
 		// A part is drawn at the size it had the time before, so it takes a few rounds to settle.
@@ -211,8 +217,7 @@ class SettingsPreview
 		});
 		final int most = config.skillsToShow();
 		boxDescription.setText(config.canvasBox() == CanvasBox.CLASSIC ? config.canvasBox().getDescription()
-			: most > 0 ? "Up to " + most + (config.showTrainedSkills() ? most == 1 ? " skill, plus any you add" : " skills, plus any you add"
-				: most == 1 ? " target, plus skills you add" : " targets, plus skills you add")
+			: most > 0 ? "Up to " + most + (most == 1 ? " skill" : " skills")
 			: config.showTrainedSkills() ? "Skills show up when you train them" : config.canvasBox().getDescription());
 		final List<XpPanelLabel> onCanvas = List.of(config.canvasStat1(), config.canvasStat2());
 		for (int i = 0; i < onCanvas.size(); i++)
@@ -285,7 +290,7 @@ class SettingsPreview
 	}
 
 	/**
-	 * 1 hour and 18 minutes at 87k XP/hr. That leaves over a day to go, so the days and hours choices look different.
+	 * 1 hour and 18 minutes at 87k XP/hr, in a session of 2 hours. That leaves over a day to go, so the days and hours choices look different.
 	 */
 	private static XpSnapshotSingle sampleSnapshot()
 	{
@@ -299,6 +304,7 @@ class SettingsPreview
 			state.update(startXp + i * dropXp);
 		}
 		state.setSkillTime(4_702_500);
+		state.setSessionTime(7_200_000);
 		state.updateGoals(state.getCurrentXp(), Experience.getXpForLevel(95), Experience.getXpForLevel(99));
 		return state.snapshot();
 	}
@@ -310,8 +316,8 @@ class SettingsPreview
 	{
 		final List<CanvasRow> rows = new ArrayList<>();
 		rows.add(CanvasRow.of(SKILL, fishing, true, null, false, 0, false));
-		rows.add(new CanvasRow(Skill.STRENGTH, 1_160_000, 1_096_278, 1_210_421, false, false, false, 0, false, 8_700, 24_000, 4_200, 2_000, 727, 0, 8_700, 3_600));
-		rows.add(new CanvasRow(Skill.AGILITY, 520_000, 496_254, 547_953, false, false, false, 0, false, 8_700, 24_000, 2_330, 2_000, 727, 0, 8_700, 3_600));
+		rows.add(new CanvasRow(Skill.STRENGTH, 1_160_000, 1_096_278, 1_210_421, false, false, false, 0, false, 8_700, 6_000, 24_000, 4_200, 2_000, 727, 0, 8_700, 3_600));
+		rows.add(new CanvasRow(Skill.AGILITY, 520_000, 496_254, 547_953, false, false, false, 0, false, 8_700, 6_000, 24_000, 2_330, 2_000, 727, 0, 8_700, 3_600));
 		return rows;
 	}
 

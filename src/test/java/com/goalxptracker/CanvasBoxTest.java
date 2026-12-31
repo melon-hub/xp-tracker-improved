@@ -1,9 +1,11 @@
 package com.goalxptracker;
 
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -13,6 +15,12 @@ import java.util.List;
 import java.util.Random;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import net.bytebuddy.ByteBuddy;
+import net.bytebuddy.implementation.InvocationHandlerAdapter;
+import static net.bytebuddy.matcher.ElementMatchers.isDeclaredBy;
+import static net.bytebuddy.matcher.ElementMatchers.isPublic;
+import static net.bytebuddy.matcher.ElementMatchers.not;
 import net.runelite.api.Experience;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.Point;
@@ -165,7 +173,8 @@ public class CanvasBoxTest
 		for (int i = 0; i < 200; i++)
 		{
 			tracker.gain(skills[random.nextInt(skills.length)], 1 + random.nextInt(400));
-			tracker.pass(random.nextInt(8000));
+			// All trained together. Moving up after a switch is in CanvasRulesTest
+			tracker.pass(random.nextInt(1500));
 			tracker.settings.put("skillsToShow", 0);
 			final List<CanvasRow> rows = tracker.plugin.fitCanvasRows(tracker.canvasRows());
 			assertEquals(rows.size(), tracker.canvasRows().size());
@@ -591,7 +600,7 @@ public class CanvasBoxTest
 		tracker.gain(ATTACK, 5000);
 		tracker.pass(600_000);
 		final List<String> details = row(ATTACK).getDetails(config()).stream().map(l -> l[0] + " " + l[1]).collect(Collectors.toList());
-		assertEquals(Arrays.asList("Level 71 in 2h 21m", "Level 75 in 15h 33m", "XP left 466,794", "XP gained 5,000", "XP/hr 30,000"), details);
+		assertEquals(Arrays.asList("Level 71 in 2h 21m", "Level 75 in 15h 33m", "XP left 466,794", "XP gained 5,000", "XP/hr 30,000", "Session XP/hr 30,000"), details);
 	}
 
 	private void trainSlowly(int drop, int seconds)
@@ -694,13 +703,13 @@ public class CanvasBoxTest
 
 	/** A line that doesn't fit is broken in two by RuneLite. */
 	@Test
-	public void theLongestHoverFitsItsWidth()
+	public void theLongestHoverFitsItsWidth() throws Exception
 	{
 		pickStats(XpPanelLabel.ACTIONS_DONE, XpPanelLabel.ACTIONS_HOUR);
 		for (int gained : new int[]{84_000, 1})
 		{
 			// 99 days and some hours, or thousands of days
-			final CanvasRow row = new CanvasRow(FISHING, 0, 0, 199_999_999, true, false, false, 0, false, 84_000, 188_888_888,
+			final CanvasRow row = new CanvasRow(FISHING, 0, 0, 199_999_999, true, false, false, 0, false, 84_000, 84_000, 188_888_888,
 				8_888_888, 8_888_888, 888_888, 0, gained, gained == 1 ? 4 : 3_600);
 			final PanelComponent box = new PanelComponent();
 			Dimension size = null;
@@ -752,7 +761,7 @@ public class CanvasBoxTest
 		tracker.pass(600_000);
 		tracker.gain(FISHING, 1000);
 		// 1,000 XP in 10 minutes, as the first drop only starts the clock, with 466,794 left and 2 actions done
-		final String[] texts = {"3d 5h", "+5000 XP", "6000/hr", "466.7K left", "127 acts", "6 acts/hr", "2 done", ""};
+		final String[] texts = {"3d 5h", "+5000 XP", "6000/hr", "30K/hr avg", "466.7K left", "127 acts", "6 acts/hr", "2 done", ""};
 		assertEquals(XpPanelLabel.values().length, texts.length);
 		for (CanvasBox box : new CanvasBox[]{CanvasBox.ONE_BOX, CanvasBox.SLIM_BARS})
 		{
@@ -762,7 +771,8 @@ public class CanvasBoxTest
 				{
 					pickStats(first, second);
 					final List<String> stats = Arrays.asList(texts[first.ordinal()], texts[second.ordinal()]).stream().filter(t -> !t.isEmpty()).distinct().collect(Collectors.toList());
-					final List<String> said = said(box);
+					// With the average, a long stat beside it loses its word. The average never looks the same as XP/hr
+					final List<String> said = said(box).stream().map(w -> w.equals("avg 30K") ? "30K/hr avg" : first == XpPanelLabel.SESSION_HOUR && w.equals("466.7K") ? "466.7K left" : w).distinct().collect(Collectors.toList());
 					assertTrue(box + " " + stats + " " + said, Collections.indexOfSubList(said, stats) >= 0);
 					// Besides these two, the level (with its outline in One box), both ends of the bar and how far along it is
 					assertEquals(box + " " + said, stats.size(), said.stream().filter(Arrays.asList(texts)::contains).count());
@@ -853,16 +863,37 @@ public class CanvasBoxTest
 
 	/** Draws thousands of rows, from fresh accounts to 200M, with every two stats, and checks that no words touch or leave the box. */
 	@Test
-	public void wordsNeverRunTogether()
+	public void wordsNeverRunTogether() throws Exception
 	{
-		// Set up once: Mockito goes through everything it was ever told and asked, on every call
-		final XpTrackerConfig config = Mockito.mock(XpTrackerConfig.class, Mockito.withSettings().stubOnly());
 		final CanvasBox[] drawn = new CanvasBox[1];
-		Mockito.when(config.showCurrentLevel()).thenReturn(true);
-		Mockito.when(config.canvasBox()).thenAnswer(i -> drawn[0]);
 		final XpPanelLabel[] stats = new XpPanelLabel[2];
-		Mockito.when(config.canvasStat1()).thenAnswer(i -> stats[0]);
-		Mockito.when(config.canvasStat2()).thenAnswer(i -> stats[1]);
+		// Not a mock: this asks it millions of times, and Mockito looks up the caller of every call
+		final XpTrackerConfig config = new XpTrackerConfig()
+		{
+			@Override
+			public CanvasBox canvasBox()
+			{
+				return drawn[0];
+			}
+
+			@Override
+			public boolean showCurrentLevel()
+			{
+				return true;
+			}
+
+			@Override
+			public XpPanelLabel canvasStat1()
+			{
+				return stats[0];
+			}
+
+			@Override
+			public XpPanelLabel canvasStat2()
+			{
+				return stats[1];
+			}
+		};
 		final List<CanvasRow> rows = new ArrayList<>();
 		final CanvasBoxOverlay overlay = new CanvasBoxOverlay(tracker.plugin, config, null, new SkillIconManager(), new TooltipManager())
 		{
@@ -892,11 +923,12 @@ public class CanvasBoxTest
 			rows.clear();
 			final int rate = rates[random.nextInt(rates.length)];
 			final int slayerRate = rates[random.nextInt(rates.length)];
+			// A lamp for 140,000 XP in the first minute gives an average of 8 million
 			rows.add(new CanvasRow(FISHING, reached ? end : xp, Experience.getXpForLevel(level), end, goal, reached, random.nextInt(8) == 0,
-				idles[random.nextInt(idles.length)], random.nextInt(8) == 0, rate, amounts[random.nextInt(amounts.length)],
+				idles[random.nextInt(idles.length)], random.nextInt(8) == 0, rate, Math.min(rate, 8_888_888), amounts[random.nextInt(amounts.length)],
 				// 200M XP is 1.8 million of the shortest laps
 				Math.min(amounts[random.nextInt(amounts.length)], level % 2 == 0 ? 1_800_000 : Integer.MAX_VALUE), amounts[random.nextInt(amounts.length)], amounts[random.nextInt(3)], level % 2 == 0 ? 110.5 : 0, rate == 0 ? random.nextInt(2) : rate, rate == 0 ? 88_888 : 3600));
-			rows.add(new CanvasRow(SLAYER, xp, Experience.getXpForLevel(level), end, false, false, false, 0, false, slayerRate, amounts[random.nextInt(amounts.length)],
+			rows.add(new CanvasRow(SLAYER, xp, Experience.getXpForLevel(level), end, false, false, false, 0, false, slayerRate, Math.min(slayerRate, 8_888_888), amounts[random.nextInt(amounts.length)],
 				amounts[random.nextInt(amounts.length)], amounts[random.nextInt(amounts.length)], amounts[random.nextInt(3)], 0, slayerRate == 0 ? random.nextInt(2) : slayerRate, slayerRate == 0 ? 88_888 : 3600));
 			for (CanvasBox box : new CanvasBox[]{CanvasBox.ONE_BOX, CanvasBox.SLIM_BARS})
 			{
@@ -904,6 +936,79 @@ public class CanvasBoxTest
 				checkWords(overlay, graphics, box + " " + Arrays.toString(stats) + " " + rows);
 			}
 		}
+	}
+
+	/** A line at each level on the way, where there's room, in a colour that shows on the part of the bar it's on. */
+	@Test
+	public void levelLinesAreAtTheLevelsAndCanBeSeen()
+	{
+		tracker.typeTarget(STRENGTH, "90");
+		final int start = tracker.xp.get(STRENGTH);
+		tracker.gain(STRENGTH, 2_000_000);
+		final int end = Experience.getXpForLevel(90);
+		for (CanvasBox box : new CanvasBox[]{CanvasBox.ONE_BOX, CanvasBox.SLIM_BARS})
+		{
+			tracker.pickCanvasBox(box);
+			tracker.settings.put("showIntermediateLevels", false);
+			final BufferedImage without = picture();
+			tracker.settings.put("showIntermediateLevels", true);
+			final BufferedImage with = picture();
+			int y = 0;
+			while (linesOn(with, without, y).isEmpty())
+			{
+				y++;
+			}
+			final List<Integer> lines = linesOn(with, without, y);
+
+			int left = lines.get(0);
+			final int filled = without.getRGB(left, y);
+			while (without.getRGB(left - 1, y) == filled)
+			{
+				left--;
+			}
+			int edge = left;
+			while (without.getRGB(edge, y) == filled)
+			{
+				edge++;
+			}
+			final int empty = without.getRGB(edge, y);
+			int right = edge;
+			while (without.getRGB(right, y) == empty)
+			{
+				right++;
+			}
+
+			final List<Integer> expected = new ArrayList<>();
+			int last = 0;
+			for (int level = 71; level < 90; level++)
+			{
+				final int x = (int) ((long) (right - left) * (Experience.getXpForLevel(level) - start) / (end - start));
+				if (x - last >= 5 && left + x != edge)
+				{
+					expected.add(left + x);
+					last = x;
+				}
+			}
+			assertEquals(box.toString(), expected, lines);
+			assertTrue("some on each side", lines.get(0) < edge && lines.get(lines.size() - 1) > edge);
+			for (int x : lines)
+			{
+				final Color behind = new Color(x < edge ? filled : empty);
+				assertTrue(box + " at " + x, BarColor.contrast(new Color(with.getRGB(x, y)), behind) >= 2);
+			}
+		}
+	}
+
+	private BufferedImage picture()
+	{
+		final BufferedImage image = new BufferedImage(200, 100, BufferedImage.TYPE_INT_RGB);
+		tracker.canvasBoxOverlay.render(image.createGraphics());
+		return image;
+	}
+
+	private static List<Integer> linesOn(BufferedImage with, BufferedImage without, int y)
+	{
+		return IntStream.range(0, with.getWidth()).filter(x -> with.getRGB(x, y) != without.getRGB(x, y)).boxed().collect(Collectors.toList());
 	}
 
 	/** Whichever style it is, hovering a skill says the same. */
@@ -969,21 +1074,25 @@ public class CanvasBoxTest
 	private final List<int[]> words = new ArrayList<>();
 	private final List<String> texts = new ArrayList<>();
 
-	/** Draws for real, and notes where each word went. */
-	private Graphics2D notingWords()
+	/** Draws for real, and notes where each word went. Not a mock, because Mockito looks up the caller of every call. */
+	private Graphics2D notingWords() throws ReflectiveOperationException
 	{
 		final Graphics2D real = new BufferedImage(200, 100, BufferedImage.TYPE_INT_ARGB).createGraphics();
-		return Mockito.mock(Graphics2D.class, Mockito.withSettings().stubOnly().defaultAnswer(i ->
-		{
-			if (i.getMethod().getName().equals("drawString") && i.getArgument(0) instanceof String && java.awt.Color.BLACK.equals(real.getColor()))
+		final Constructor<? extends Graphics2D> noting = new ByteBuddy().subclass(Graphics2D.class)
+			.method(isPublic().and(not(isDeclaredBy(Object.class)))).intercept(InvocationHandlerAdapter.of((self, method, arguments) ->
 			{
-				// The shadow, which every word has once, one pixel right and down
-				final int x = ((Number) i.getArgument(1)).intValue() - 1;
-				words.add(new int[]{((Number) i.getArgument(2)).intValue(), x, x + real.getFontMetrics().stringWidth(i.getArgument(0))});
-				texts.add(i.getArgument(0));
-			}
-			return i.getMethod().invoke(real, i.getArguments());
-		}));
+				if (method.getName().equals("drawString") && arguments[0] instanceof String && Color.BLACK.equals(real.getColor()))
+				{
+					// The shadow, which every word has once, one pixel right and down
+					final int x = ((Number) arguments[1]).intValue() - 1;
+					words.add(new int[]{((Number) arguments[2]).intValue(), x, x + real.getFontMetrics().stringWidth((String) arguments[0])});
+					texts.add((String) arguments[0]);
+				}
+				return method.invoke(real, arguments);
+			}))
+			.make().load(getClass().getClassLoader()).getLoaded().getDeclaredConstructor();
+		noting.setAccessible(true);
+		return noting.newInstance();
 	}
 
 	private void checkWords(CanvasBoxOverlay overlay, Graphics2D graphics, String what)
