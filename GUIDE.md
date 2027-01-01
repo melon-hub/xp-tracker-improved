@@ -65,11 +65,10 @@ You see each change in the previews as you make it. Click an orange heading to o
 - **1, the style:** Here's [what each one looks like](#choose-a-style).
 - **2, the stats:** Pick another one from the list. It changes for every skill.
 - **3, Max skills shown:** Set it to 1 to only see the skill you're training.
-- **4, Hide if idle for:** A skill leaves the canvas when you haven't trained it for this long. It comes back when you train it.
-- **5, Show any skill you train:** A skill without a target shows up when you train it.
-- **6, Notify at target:** RuneLite doesn't send these while you're playing, unless you [change one thing](#get-a-notification).
+- **4, Show any skill you train:** A skill without a target shows up when you train it.
+- **5, Notify at target:** RuneLite doesn't send these while you're playing, unless you [change one thing](#get-a-notification).
 
-Max skills shown, Show as idle after and Show any skill you train only work with One box and Slim bars.
+Max skills shown and Show any skill you train only work with One box and Slim bars.
 
 **Side panel** is what each skill shows in the Tracker tab.
 
@@ -79,15 +78,16 @@ Max skills shown, Show as idle after and Show any skill you train only work with
 - **2, the presets:** Time left is about how long you have to go. XP rates is about how fast you are. Actions counts how many times you have to do something. A preset changes the bar's text too.
 - **4, the bar's text:** Choose a percentage, or your time left in days or in hours. This is for the side panel. On the canvas, One box's big bar and Classic always show a percentage.
 
-**Progress bars** and **Pausing and saving** are below that.
+**Progress bars** and **Idle and logout** are below that.
 
-![The Progress bars and Pausing and saving parts of the Settings tab](images/gallery/settings-bars.png)
+![The Progress bars and Idle and logout parts of the Settings tab](images/gallery/settings-bars.png)
 
 - **1, the default colour:** You can give a skill its own colour in the Tracker tab, and it keeps that one. Here's [more about bar colours](#bar-colours).
-- **2, Pause if idle for:** Choose how many minutes. The skill starts again with your next XP in it.
-- **3, Save between sessions:** This keeps your XP/hr too. Your targets are always kept.
-- **4, Reset all settings:** This also resets your bar colours. You have to click it twice, so you can't do it by accident.
-- **5, the two buttons:** They open GitHub in your browser.
+- **2, Hide if idle for:** A skill leaves the canvas when you haven't trained it for this long. It comes back when you train it.
+- **3, Pause if idle for:** Choose how many minutes. The skill starts again with your next XP in it.
+- **4, Save between sessions:** This keeps your XP/hr too. Your targets are always kept.
+- **5, Reset all settings:** This also resets your bar colours. You have to click it twice, so you can't do it by accident.
+- **6, the two buttons:** They open GitHub in your browser.
 
 The settings without a number are explained in [Every setting](#every-setting).
 
@@ -157,7 +157,7 @@ The canvas is the game screen. These are the boxes the plugin shows on it.
 
 ### Choose a style
 
-Pick one in the Settings tab of the side panel. One box puts all your skills together, with a bigger bar for the target you're training. Slim bars gives every skill its own thin bar. Classic is RuneLite's original look, with a separate box for each skill.
+Pick one in the Settings tab of the side panel. One box puts all your skills together, with a bigger bar for the target you're training. Slim bars gives every skill its own thin bar. Classic is RuneLite's original look, with a separate box for each skill. All three match your resource pack. To keep the original designs, turn off **Match resource pack**.
 
 | One box | Slim bars | Classic |
 |---|---|---|
@@ -251,10 +251,9 @@ You can change all of these in [the Settings tab](#the-settings-tab).
 |---|---|---|
 | Box style | One box | How your skills look on the canvas. One box: all together, with a full bar for the target you're training. Slim bars: a thin bar for each skill. Classic: RuneLite's original, a box for each skill. |
 | Max skills shown | 0 (all) | The most skills One box and Slim bars show at once. The ones you're training come first. 0 = all. |
-| Show as idle after | 3 minutes | Turns a skill grey and moves it down when you haven't gained XP for this many minutes. Only in One box and Slim bars. 0 = off. |
-| Hide if idle for | 10 minutes | Takes a skill off the canvas when you haven't gained XP for this many minutes. It comes back when you train it, and you keep its target. 0 = off. |
 | Show any skill you train | Off | One box and Slim bars also show skills you're training that don't have a target. With this off, they only show skills you set a target for or add to the canvas. |
 | Show current level | On | Shows your current level in yellow. One box and Classic only show it if the bar covers more than one level. |
+| Match resource pack | On | Draws your canvas boxes with your resource pack's artwork. Without a pack, nothing changes. |
 | First stat | XP per hour | Any of [the stats below](#the-stats-you-can-choose) |
 | Second stat | Time left (TTL) | Any of [the stats below](#the-stats-you-can-choose) |
 | Skills tab: Add to canvas | On | Adds an option to show or hide a skill on the canvas when you right-click it in the skills tab. With this off, setting a target doesn't add a Classic box. |
@@ -283,14 +282,16 @@ You can change all of these in [the Settings tab](#the-settings-tab).
 | Level markers | On | Marks the levels along the bar, or as many as fit. |
 <!-- end -->
 
-### Pausing and saving settings
+### Idle and logout settings
 
-<!-- settings: Pausing and saving -->
+<!-- settings: Idle and logout -->
 | Setting | Starts as | What it does |
 |---|---|---|
-| Pause on logout | On | Stops the clock while you're logged out, so your XP/hr doesn't drop. |
+| Show as idle after | 3 minutes | Turns a skill grey and moves it down when you haven't gained XP for this many minutes. Only in One box and Slim bars. 0 = off. |
+| Hide if idle for | 10 minutes | Takes a skill off the canvas when you haven't gained XP for this many minutes. It comes back when you train it, and you keep its target. 0 = off. |
 | Pause if idle for | 0 (off) | Pauses a skill after this many minutes without XP. 0 = off. |
 | Reset XP/hr if idle | 10 minutes | Starts a skill's XP/hr again when you come back after this many minutes without XP, including time logged out. It doesn't do this for Farming or bird houses, because the wait is part of those. 0 = off. |
+| Pause on logout | On | Stops the clock while you're logged out, so your XP/hr doesn't drop. |
 | Save between sessions | On | Keeps your XP gained and XP/hr when you close RuneLite. Playing with this off clears what was saved before. |
 | Don't track level 99 skills | Off | Leaves out skills that are level 99 or higher, unless you've set a target for them. |
 <!-- end -->

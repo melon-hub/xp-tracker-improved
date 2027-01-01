@@ -50,7 +50,6 @@ import net.runelite.client.ui.overlay.Overlay;
 import static net.runelite.client.ui.overlay.OverlayManager.OPTION_CONFIGURE;
 import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.ui.overlay.components.BackgroundComponent;
-import net.runelite.client.ui.overlay.components.ComponentConstants;
 import net.runelite.client.ui.overlay.components.LineComponent;
 import net.runelite.client.ui.overlay.components.PanelComponent;
 import net.runelite.client.ui.overlay.components.TextComponent;
@@ -113,6 +112,12 @@ class CanvasBoxOverlay extends Overlay
 	@Getter(AccessLevel.PACKAGE)
 	private Rectangle statRoom = new Rectangle();
 	private int afterStat;
+	/** Null for RuneLite's background. */
+	private GameFrame frame;
+	/** The room between the frame and everything in it. */
+	private int edge;
+	/** For text that's less important. */
+	private Color quiet = QUIET;
 
 	CanvasBoxOverlay(GoalXpTrackerPlugin plugin, XpTrackerConfig config, Client client, SkillIconManager iconManager, TooltipManager tooltipManager)
 	{
@@ -159,8 +164,14 @@ class CanvasBoxOverlay extends Overlay
 			return null;
 		}
 
+		frame = plugin.getGameFrame();
+		edge = frame == null ? 0 : GameFrame.EDGE;
+		quiet = frame != null && frame.isLight() ? Color.WHITE : QUIET;
 		graphics.setFont(FontManager.getRunescapeSmallFont());
-		return look == CanvasBox.SLIM_BARS ? drawSlimBars(graphics) : drawOneBox(graphics);
+		graphics.translate(edge, edge);
+		final Dimension size = look == CanvasBox.SLIM_BARS ? drawSlimBars(graphics) : drawOneBox(graphics);
+		graphics.translate(-edge, -edge);
+		return new Dimension(size.width + 2 * edge, size.height + 2 * edge);
 	}
 
 	private Dimension drawOneBox(Graphics2D graphics)
@@ -239,7 +250,7 @@ class CanvasBoxOverlay extends Overlay
 		}
 
 		final String[] stats = stats(graphics.getFontMetrics(), row, right - BOX_LEFT - TEXT_GAP - 2 * afterStat);
-		drawStats(graphics, row, stats, BOX_LEFT, right - afterStat, y + 13, QUIET);
+		drawStats(graphics, row, stats, BOX_LEFT, right - afterStat, y + 13, quiet);
 		noteRoom(row, BOX_LEFT, right, y + 13);
 
 		final Rectangle bar = new Rectangle(BOX_LEFT, y + 17, right - BOX_LEFT, 14);
@@ -262,12 +273,12 @@ class CanvasBoxOverlay extends Overlay
 
 		drawIcon(graphics, row, true, BOX_ICON, y + SMALL_HEIGHT / 2);
 		drawBar(graphics, row, new Rectangle(BOX_LEFT, y + 13, right - BOX_LEFT, 2), barColor(row));
-		drawStats(graphics, row, stats, BOX_LEFT, right - afterStat, y + 12, QUIET);
+		drawStats(graphics, row, stats, BOX_LEFT, right - afterStat, y + 12, quiet);
 		final int levelRight = right - afterStat - font.stringWidth(stats[1]);
 		if (config.canvasStat2() == XpPanelLabel.TIME_TO_LEVEL
 			&& levelRight - font.stringWidth(level) >= BOX_LEFT + font.stringWidth(stats[0]) + TEXT_GAP)
 		{
-			drawRight(graphics, level, levelRight, y + 12, QUIET);
+			drawRight(graphics, level, levelRight, y + 12, quiet);
 		}
 	}
 
@@ -284,10 +295,10 @@ class CanvasBoxOverlay extends Overlay
 			// There's no text on this bar, so its lines don't have to be fainter.
 			drawLevelLines(graphics, row, bar, EMPTY_BAR, barColor(row));
 			drawSlimText(graphics, row, bar.x + 3, bar.x + bar.width - 3, y + 14);
-			y += SLIM_HEIGHT + 1;
-			bottoms.add(y);
+			bottoms.add(y + SLIM_HEIGHT + edge + 1);
+			y += SLIM_HEIGHT + 2 * edge + 1;
 		}
-		return new Dimension(boxWidth, y - 1);
+		return new Dimension(boxWidth, y - 2 * edge - 1);
 	}
 
 	private void drawSlimText(Graphics2D graphics, CanvasRow row, int left, int right, int baseline)
@@ -336,12 +347,12 @@ class CanvasBoxOverlay extends Overlay
 	private void drawStats(Graphics2D graphics, CanvasRow row, String[] stats, int left, int right, int baseline, Color first)
 	{
 		draw(graphics, stats[0], left, baseline, statusColor(row, first));
-		drawRight(graphics, stats[1], right, baseline, row.isResting() ? QUIET : Color.WHITE);
+		drawRight(graphics, stats[1], right, baseline, row.isResting() ? quiet : Color.WHITE);
 		if (row == drawn.get(0))
 		{
 			final int[] widths = {graphics.getFontMetrics().stringWidth(stats[0]), graphics.getFontMetrics().stringWidth(stats[1])};
-			statSpots[0].setBounds(left, baseline - NUMBER_HEIGHT, widths[0], NUMBER_HEIGHT);
-			statSpots[1].setBounds(right - widths[1], baseline - NUMBER_HEIGHT, widths[1], NUMBER_HEIGHT);
+			statSpots[0].setBounds(edge + left, edge + baseline - NUMBER_HEIGHT, widths[0], NUMBER_HEIGHT);
+			statSpots[1].setBounds(edge + right - widths[1], edge + baseline - NUMBER_HEIGHT, widths[1], NUMBER_HEIGHT);
 		}
 	}
 
@@ -349,18 +360,23 @@ class CanvasBoxOverlay extends Overlay
 	{
 		if (row == drawn.get(0))
 		{
-			statRoom = new Rectangle(left, baseline - NUMBER_HEIGHT, right - left, NUMBER_HEIGHT);
+			statRoom = new Rectangle(edge + left, edge + baseline - NUMBER_HEIGHT, right - left, NUMBER_HEIGHT);
 		}
 	}
 
-	private static Color statusColor(CanvasRow row, Color normal)
+	private Color statusColor(CanvasRow row, Color normal)
 	{
-		return row.isReached() ? REACHED : row.hasStatus() ? Color.ORANGE : row.isResting() ? QUIET : normal;
+		return row.isReached() ? REACHED : row.hasStatus() ? Color.ORANGE : row.isResting() ? quiet : normal;
 	}
 
-	private static void drawBackground(Graphics2D graphics, int y, Dimension size)
+	private void drawBackground(Graphics2D graphics, int y, Dimension size)
 	{
-		new BackgroundComponent(ComponentConstants.STANDARD_BACKGROUND_COLOR, new Rectangle(0, y, size.width, size.height), true).render(graphics);
+		if (frame != null)
+		{
+			frame.draw(graphics, new Rectangle(-edge, y - edge, size.width + 2 * edge, size.height + 2 * edge));
+			return;
+		}
+		new BackgroundComponent(plugin.getOverlayColor(), new Rectangle(0, y, size.width, size.height), true).render(graphics);
 	}
 
 	private void drawIcon(Graphics2D graphics, CanvasRow row, boolean small, int centerX, int centerY)
@@ -463,7 +479,7 @@ class CanvasBoxOverlay extends Overlay
 	{
 		for (int i = 0; i < bottoms.size(); i++)
 		{
-			if (y < bottoms.get(i))
+			if (y - edge < bottoms.get(i))
 			{
 				return drawn.get(i);
 			}

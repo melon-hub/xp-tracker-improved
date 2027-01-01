@@ -67,6 +67,7 @@ import net.runelite.api.widgets.WidgetUtil;
 import net.runelite.client.Notifier;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
+import net.runelite.client.config.RuneLiteConfig;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ClientShutdown;
 import net.runelite.client.events.ConfigChanged;
@@ -134,6 +135,12 @@ public class GoalXpTrackerPlugin extends Plugin
 
 	@Inject
 	private XpTrackerConfig xpTrackerConfig;
+
+	@Inject
+	private RuneLiteConfig runeLiteConfig;
+
+	@Inject
+	private GameFrame gameFrame;
 
 	@Inject
 	private OverlayManager overlayManager;
@@ -240,6 +247,7 @@ public class GoalXpTrackerPlugin extends Plugin
 		lastAccount = -1L;
 		clientThread.invokeLater(() ->
 		{
+			updateGameFrame();
 			if (client.getGameState() == GameState.LOGGED_IN)
 			{
 				lastAccount = client.getAccountHash();
@@ -327,6 +335,10 @@ public class GoalXpTrackerPlugin extends Plugin
 				SwingUtilities.invokeLater(xpPanel::updateBarColors);
 			}
 			clientThread.invoke(this::updateCanvasBox);
+			if (event.getKey().equals("matchResourcePack"))
+			{
+				clientThread.invoke(this::updateGameFrame);
+			}
 			if (event.getKey().equals("skillTabOverlayMenuOptions"))
 			{
 				clientThread.invoke(this::addClassicBoxes);
@@ -433,6 +445,20 @@ public class GoalXpTrackerPlugin extends Plugin
 			overlayManager.removeIf(e -> e instanceof XpInfoBoxOverlay);
 			canvasSkills.addWanted();
 		}
+	}
+
+	private void updateGameFrame()
+	{
+		if (xpTrackerConfig.matchResourcePack() && gameFrame.update())
+		{
+			settingsPanel.refreshSoon();
+		}
+	}
+
+	/** What to draw behind the canvas boxes, or null for RuneLite's background. */
+	GameFrame getGameFrame()
+	{
+		return xpTrackerConfig.matchResourcePack() && gameFrame.isReady() ? gameFrame : null;
 	}
 
 	/** Classic only gets the skills the player picked. */
@@ -928,6 +954,7 @@ public class GoalXpTrackerPlugin extends Plugin
 	@Subscribe
 	public void onGameTick(GameTick event)
 	{
+		updateGameFrame();
 		// With "Don't track level 99 skills" on, a skill at 99 is hidden once its "reached!" message is gone.
 		if (isTargetReady())
 		{
@@ -1336,6 +1363,12 @@ public class GoalXpTrackerPlugin extends Plugin
 	{
 		final Target target = loadTarget(skill);
 		return target != null && client.getSkillExperience(skill) <= target.getEndXp() ? target : null;
+	}
+
+	/** RuneLite's "Overlay color", which resource packs can change. RuneLite only hands it to overlays that are an OverlayPanel. */
+	Color getOverlayColor()
+	{
+		return runeLiteConfig.overlayBackgroundColor();
 	}
 
 	/**

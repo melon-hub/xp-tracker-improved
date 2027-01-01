@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.2
+
+Your boxes now match your resource pack. To keep the original designs, turn off "Match resource pack" in the settings.
+
+- One box and Slim bars now follow RuneLite's overlay color.
+- "Pausing and saving" is now "Idle and logout" in the settings, with all the idle settings in it.
+
 ## 1.2.1
 
 Your canvas now tidies itself. When you haven't trained a skill for 10 minutes it leaves the canvas, and it comes back when you train it again. You keep your target. To change the 10 minutes or turn it off, use "Hide if idle for" in the settings.

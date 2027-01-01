@@ -60,6 +60,9 @@ class XpInfoBoxOverlay extends OverlayPanel
 	@Getter(AccessLevel.PACKAGE)
 	private final Skill skill;
 	private final BufferedImage icon;
+	private int widerBy;
+	/** The size it had the frame before, as RuneLite does for its own background. */
+	private Dimension size = new Dimension();
 
 	XpInfoBoxOverlay(
 		GoalXpTrackerPlugin plugin,
@@ -72,7 +75,6 @@ class XpInfoBoxOverlay extends OverlayPanel
 		this.config = config;
 		this.skill = skill;
 		this.icon = icon;
-		panelComponent.setBorder(new Rectangle(BORDER_SIZE, BORDER_SIZE, BORDER_SIZE, BORDER_SIZE));
 		panelComponent.setGap(new Point(0, XP_AND_PROGRESS_BAR_GAP));
 		iconXpSplitPanel.setBorder(XP_AND_ICON_COMPONENT_BORDER);
 		iconXpSplitPanel.setBackgroundColor(null);
@@ -157,7 +159,17 @@ class XpInfoBoxOverlay extends OverlayPanel
 		panelComponent.getChildren().add(iconXpSplitPanel);
 		panelComponent.getChildren().add(progressBarComponent);
 
-		return super.render(graphics);
+		final GameFrame frame = plugin.getGameFrame();
+		final int border = BORDER_SIZE + getEdge();
+		panelComponent.setBorder(new Rectangle(border, border, border, border));
+		panelComponent.setPreferredSize(new Dimension(ComponentConstants.STANDARD_WIDTH + widerBy + 2 * getEdge(), 0));
+		panelComponent.setBackgroundColor(frame == null ? ComponentConstants.STANDARD_BACKGROUND_COLOR : null);
+		if (frame != null)
+		{
+			frame.draw(graphics, new Rectangle(size));
+		}
+		size = super.render(graphics);
+		return size;
 	}
 
 	/**
@@ -167,7 +179,13 @@ class XpInfoBoxOverlay extends OverlayPanel
 	{
 		final Rectangle border = XP_AND_ICON_COMPONENT_BORDER;
 		iconXpSplitPanel.setBorder(new Rectangle(border.x, border.y, border.width + width, border.height));
-		panelComponent.setPreferredSize(new Dimension(ComponentConstants.STANDARD_WIDTH + width, 0));
+		widerBy = width;
+	}
+
+	/** The room between the game's frame and everything in it. */
+	int getEdge()
+	{
+		return plugin.getGameFrame() == null ? 0 : GameFrame.EDGE;
 	}
 
 	/**
@@ -175,7 +193,7 @@ class XpInfoBoxOverlay extends OverlayPanel
 	 */
 	int getTextLeft()
 	{
-		return BORDER_SIZE + XP_AND_ICON_COMPONENT_BORDER.x + icon.getWidth() + XP_AND_ICON_GAP;
+		return BORDER_SIZE + getEdge() + XP_AND_ICON_COMPONENT_BORDER.x + icon.getWidth() + XP_AND_ICON_GAP;
 	}
 
 	/** RuneLite calls this right after drawing the box, while the mouse is on it. */
