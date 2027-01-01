@@ -11,6 +11,7 @@ import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import net.runelite.client.RuneLite;
 import net.runelite.client.config.ConfigManager;
+import net.runelite.client.config.RuneLiteConfig;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.game.SkillIconManager;
@@ -48,6 +49,8 @@ public class SettingsWindow
 
 		inject(plugin, "configManager", configManager);
 		inject(plugin, "xpTrackerConfig", config);
+		inject(plugin, "runeLiteConfig", configManager.getConfig(RuneLiteConfig.class));
+		inject(plugin, "gameFrame", new GameFrame(null, null));
 		panel = new SettingsPanel(plugin, config, configManager, null, new SkillIconManager());
 		// As GoalXpTrackerPlugin does
 		eventBus.register(ConfigChanged.class, e -> panel.refreshSoon(), 0);

@@ -83,6 +83,7 @@ class SettingsPreview
 	private static final int BOX_ABOVE_TEXT = 3;
 
 	private final ConfigManager configManager;
+	private final GoalXpTrackerPlugin plugin;
 	private final XpTrackerConfig config;
 	private final XpSnapshotSingle snapshot = sampleSnapshot();
 	private final XpInfoBoxOverlay classicBox;
@@ -104,6 +105,7 @@ class SettingsPreview
 
 	SettingsPreview(GoalXpTrackerPlugin plugin, XpTrackerConfig config, ConfigManager configManager, Client client, SkillIconManager iconManager)
 	{
+		this.plugin = plugin;
 		this.config = config;
 		this.configManager = configManager;
 		classicBox = new XpInfoBoxOverlay(plugin, config, SKILL, iconManager.getSkillImage(SKILL))
@@ -375,6 +377,7 @@ class SettingsPreview
 	{
 		private Dimension render(Graphics2D graphics, CanvasBox look)
 		{
+			classicBox.setPreferredColor(plugin.getOverlayColor());
 			return look == CanvasBox.CLASSIC ? classicBox.render(graphics) : canvasBox.render(graphics, look);
 		}
 
@@ -429,10 +432,11 @@ class SettingsPreview
 				area.translate(box.x, box.y);
 				return area;
 			}
-			final int height = (box.height - BOX_ABOVE_TEXT - BOX_BELOW_TEXT) / 2;
+			final int edge = classicBox.getEdge();
+			final int height = (box.height - 2 * edge - BOX_ABOVE_TEXT - BOX_BELOW_TEXT) / 2;
 			final int left = classicBox.getTextLeft();
-			return new Rectangle(box.x + left - 2, box.y + BOX_ABOVE_TEXT + index * height,
-				box.width - left + 2 - BOX_ABOVE_TEXT, height);
+			return new Rectangle(box.x + left - 2, box.y + edge + BOX_ABOVE_TEXT + index * height,
+				box.width - edge - left + 2 - BOX_ABOVE_TEXT, height);
 		}
 
 		private Rectangle sideBySide(int index)

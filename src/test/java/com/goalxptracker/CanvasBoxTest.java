@@ -1220,4 +1220,23 @@ public class CanvasBoxTest
 		hover(5);
 		assertFalse("the skills tab and side panel don't offer it either", boxMenu().contains("Set target Attack"));
 	}
+
+	/** Resource packs change it. Classic gets it from RuneLite. */
+	@Test
+	public void followsRuneLitesOverlayColor()
+	{
+		tracker.gain(STRENGTH, 40);
+		for (Color color : new Color[]{new Color(140, 20, 20), new Color(0, 36, 35)})
+		{
+			Mockito.when(tracker.runeLiteConfig.overlayBackgroundColor()).thenReturn(color);
+			for (CanvasBox box : new CanvasBox[]{CanvasBox.ONE_BOX, CanvasBox.SLIM_BARS})
+			{
+				tracker.pickCanvasBox(box);
+				final BufferedImage image = new BufferedImage(200, 400, BufferedImage.TYPE_INT_ARGB);
+				tracker.canvasBoxOverlay.render(image.createGraphics());
+				// Just inside the edge, where there's only background
+				assertEquals(box.toString(), color, new Color(image.getRGB(3, 3), true));
+			}
+		}
+	}
 }

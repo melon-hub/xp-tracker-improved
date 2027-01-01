@@ -119,7 +119,7 @@ public class RuneLitePageTest
 	{
 		SwingUtilities.invokeAndWait(() ->
 		{
-			for (String group : new String[]{"Progress bars", "Pausing and saving"})
+			for (String group : new String[]{"Progress bars", "Idle and logout"})
 			{
 				((AbstractButton) find(window.panel, group)).doClick(0);
 			}

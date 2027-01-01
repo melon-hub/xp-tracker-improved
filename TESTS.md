@@ -19,6 +19,7 @@ It needs Java 11 or newer and RuneLite's own download server, repo.runelite.net.
 | `PercentagesTest` | That a target's percentage never says you're there early, and that the Classic box rounds as RuneLite's does |
 | `Session*Test`, `ComingBackTest`, `ActionOrderTest` | Restarts, world hops, other accounts, damaged saves, and things that arrive in another order |
 | `Canvas*Test`, `LevelMarkerPanelBarTest`, `HoverTextTest` | The boxes on the game screen, the bars and the hovers |
+| `GameFrameTest` | "Match resource pack": every box style with a pack, without one, and when you switch packs |
 | `RecentRateTest`, `ShownRateTest` | XP/hr and time left: how far out they are for about 45 made up ways of training, where they're shown, and what clears them |
 | `AfterABreakTest` | XP/hr starting again after a break, when it doesn't, the session's average, and moving over the old default |
 | `AgilityLapsTest` | Laps instead of actions on RuneLite's Agility courses, and actions anywhere else |

@@ -51,6 +51,7 @@ import net.runelite.api.MenuEntry;
 import net.runelite.api.Player;
 import net.runelite.api.Point;
 import net.runelite.api.Skill;
+import net.runelite.api.SpritePixels;
 import net.runelite.api.WorldType;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameStateChanged;
@@ -65,9 +66,11 @@ import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.config.ConfigProfile;
 import net.runelite.client.config.Notification;
+import net.runelite.client.config.RuneLiteConfig;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.game.SkillIconManager;
+import net.runelite.client.game.SpriteManager;
 import net.runelite.client.game.chatbox.ChatboxInput;
 import net.runelite.client.game.chatbox.ChatboxPanelManager;
 import net.runelite.client.game.chatbox.ChatboxTextInput;
@@ -128,6 +131,10 @@ public abstract class Tracker
 	public String promptText;
 	private final Canvas gameCanvas = new Canvas();
 	private Injector injector;
+	/** The game's own artwork, and what a resource pack replaces. */
+	public final Map<Integer, BufferedImage> sprites = new HashMap<>();
+	public final Map<Integer, SpritePixels> pack = new HashMap<>();
+	public final RuneLiteConfig runeLiteConfig = Mockito.mock(RuneLiteConfig.class, Mockito.CALLS_REAL_METHODS);
 	/** Set to have work for the client thread wait for {@link #runClientThread}, as when another thread asks for it. */
 	public boolean delayClientThread;
 	private final Deque<Runnable> waiting = new ArrayDeque<>();
@@ -296,6 +303,8 @@ public abstract class Tracker
 				return player();
 			case "createMenuEntry":
 				return menuEntry();
+			case "getSpriteOverrides":
+				return pack;
 			default:
 				throw new UnsupportedOperationException(method);
 		}
@@ -524,6 +533,8 @@ public abstract class Tracker
 		// No other plugins; BothTrackersTest has RuneLite's and ours on together
 		PluginManager pluginManager = Mockito.mock(PluginManager.class, answering(i -> Collections.emptyList()));
 
+		SpriteManager spriteManager = Mockito.mock(SpriteManager.class, answering(i -> sprites.get(i.<Integer>getArgument(0))));
+
 		injector = Guice.createInjector(new AbstractModule()
 		{
 			@Override
@@ -536,6 +547,8 @@ public abstract class Tracker
 					bind((Class) xpClientClass()).toInstance(xpClient);
 				}
 				bind(ClientThread.class).toInstance(clientThread);
+				bind(SpriteManager.class).toInstance(spriteManager);
+				bind(RuneLiteConfig.class).toInstance(runeLiteConfig);
 				bind(OverlayManager.class).toInstance(overlayManager);
 				bind(ConfigManager.class).toInstance(configManager);
 				bind(ClientToolbar.class).toInstance(toolbar);

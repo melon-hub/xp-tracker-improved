@@ -45,6 +45,7 @@ public class SavedNamesTest
 			"idleAfter",
 			"intermediateLevelMarkers",
 			"logoutPausing",
+			"matchResourcePack",
 			"notifyTarget",
 			"openVisualSettings",
 			"pauseSkillAfter",

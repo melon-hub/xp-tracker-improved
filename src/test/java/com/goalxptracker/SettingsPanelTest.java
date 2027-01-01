@@ -227,6 +227,7 @@ public class SettingsPanelTest
 		assertEquals(CanvasBox.ONE_BOX, config.canvasBox());
 		assertEquals(0, config.skillsToShow());
 		assertTrue(config.showCurrentLevel());
+		assertTrue(config.matchResourcePack());
 		assertEquals(XpPanelLabel.XP_HOUR, config.canvasStat1());
 		assertEquals(XpPanelLabel.TIME_TO_LEVEL, config.canvasStat2());
 		assertTrue(config.skillTabOverlayMenuOptions());
@@ -607,15 +608,15 @@ public class SettingsPanelTest
 	@Test
 	public void closingASectionLeavesTheOthersOpen() throws Exception
 	{
-		final Icon closed = ((JButton) control("Pausing and saving")).getIcon();
-		click("Pausing and saving");
-		assertFalse("the arrow turns", closed.equals(((JButton) control("Pausing and saving")).getIcon()));
+		final Icon closed = ((JButton) control("Idle and logout")).getIcon();
+		click("Idle and logout");
+		assertFalse("the arrow turns", closed.equals(((JButton) control("Idle and logout")).getIcon()));
 		click("Progress bars");
 		click("Progress bars");
 		assertEquals("gameScreen,sidePanel,pausing", configManager.getConfiguration(GROUP, "settingsSections"));
 		click("Canvas");
 		click("Side panel");
-		click("Pausing and saving");
+		click("Idle and logout");
 		assertEquals("all closed is remembered too", "", configManager.getConfiguration(GROUP, "settingsSections"));
 		SwingUtilities.invokeAndWait(window.panel::onActivate);
 		assertFalse(control("canvasBox").getParent().isVisible());
@@ -680,12 +681,12 @@ public class SettingsPanelTest
 	public void sectionsStayOpen() throws Exception
 	{
 		assertFalse(control("pauseSkillAfter").getParent().getParent().isVisible());
-		click("Pausing and saving");
+		click("Idle and logout");
 		SwingUtilities.invokeAndWait(window.panel::onActivate);
 		assertTrue(control("pauseSkillAfter").getParent().getParent().isVisible());
 		assertFalse(control("intermediateLevelMarkers").getParent().getParent().isVisible());
 
-		click("Pausing and saving");
+		click("Idle and logout");
 		SwingUtilities.invokeAndWait(window.panel::onActivate);
 		assertFalse(control("pauseSkillAfter").getParent().getParent().isVisible());
 	}
@@ -694,13 +695,13 @@ public class SettingsPanelTest
 	@Test
 	public void unknownSavedSectionsOpenTheUsualOnes() throws Exception
 	{
-		for (String saved : new String[]{"Pausing and saving", "pausing,gone"})
+		for (String saved : new String[]{"Idle and logout", "pausing,gone"})
 		{
 			configManager.setConfiguration(GROUP, "settingsSections", saved);
 			SwingUtilities.invokeAndWait(window.panel::profileChanged);
 			assertTrue(control("canvasBox").getParent().isVisible());
 			assertFalse(control("pauseSkillAfter").getParent().getParent().isVisible());
-			click("Pausing and saving");
+			click("Idle and logout");
 			assertEquals("gameScreen,sidePanel,pausing", configManager.getConfiguration(GROUP, "settingsSections"));
 		}
 	}
@@ -737,7 +738,7 @@ public class SettingsPanelTest
 	@Test
 	public void noWordingIsCutOff() throws Exception
 	{
-		for (String section : new String[]{"Progress bars", "Pausing and saving"})
+		for (String section : new String[]{"Progress bars", "Idle and logout"})
 		{
 			click(section);
 		}
@@ -825,6 +826,9 @@ public class SettingsPanelTest
 		final XpTrackerConfig config = configManager.getConfig(XpTrackerConfig.class);
 		final List<String> sections = configManager.getConfigDescriptor(config).getSections().stream().map(s -> s.key()).collect(Collectors.toList());
 		assertEquals(List.of("gameScreen", "sidePanel", "bars", "pausing"), sections);
+		assertEquals("everything about being idle is together",
+			List.of("idleAfter", "hideAfter", "pauseSkillAfter", "resetSkillRateAfter", "logoutPausing", "saveState", "hideMaxed"),
+			items().stream().filter(i -> i.getItem().section().equals("pausing")).map(ConfigItemDescriptor::key).collect(Collectors.toList()));
 		final Set<String> names = new HashSet<>();
 		for (ConfigItemDescriptor item : items())
 		{

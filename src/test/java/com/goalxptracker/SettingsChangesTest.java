@@ -47,7 +47,7 @@ public class SettingsChangesTest
 	{
 		final SettingsWindow window = new SettingsWindow();
 		final ConfigManager configManager = window.configManager;
-		click(window, "Pausing and saving");
+		click(window, "Idle and logout");
 		click(window, "Reset all settings");
 
 		// What the other profile has saved
