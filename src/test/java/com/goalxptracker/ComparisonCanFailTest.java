@@ -153,7 +153,7 @@ public class ComparisonCanFailTest
 		JLabel label = find(((ReplicaTracker) both[1]).row(Skill.ATTACK), "Lvl. 66");
 		label.setText("Lvl. 65");
 		assertFalse(SameAsXpTrackerTest.targetStep("planted-stale", "pass 1000", both[0], both[1], t -> t.pass(1000),
-			Collections.singletonMap(Skill.ATTACK, new int[]{533_146, 737_627}), Collections.emptySet(), true, false));
+			Collections.singletonMap(Skill.ATTACK, new int[]{533_146, 737_627}), Collections.emptySet(), Collections.emptySet(), true, false));
 	}
 
 	/** Ours, with something done to its pictures. */

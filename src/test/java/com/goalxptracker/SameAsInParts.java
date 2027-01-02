@@ -256,6 +256,7 @@ public abstract class SameAsInParts
 			}
 			Map<Skill, int[]> goals = new EnumMap<>(Skill.class);
 			Set<Skill> removed = EnumSet.noneOf(Skill.class);
+			Set<Skill> passed = EnumSet.noneOf(Skill.class);
 			for (int i = 0; i < 60; i++)
 			{
 				Skill skill = TRAINED[random.nextInt(TRAINED.length)];
@@ -339,13 +340,14 @@ public abstract class SameAsInParts
 					{
 						addTargetBox(t, about, Integer.parseInt(next[2]), goals, removed);
 					}
-				}, goals, removed, settle, i % 8 == 0);
+				}, goals, removed, passed, settle, i % 8 == 0);
 				for (Skill s : TRAINED)
 				{
 					// Passing a target clears it for good, where an in-game goal would return if XP was lost
 					if (goals.containsKey(s) && replica.xp.get(s) > goals.get(s)[1])
 					{
 						goals.remove(s);
+						passed.add(s);
 						original.inGameGoal(s, 0, 0);
 					}
 				}

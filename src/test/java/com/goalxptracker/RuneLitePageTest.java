@@ -1,8 +1,10 @@
 package com.goalxptracker;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -31,7 +33,9 @@ import net.runelite.client.config.Units;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.externalplugins.ExternalPluginManager;
 import net.runelite.client.plugins.PluginManager;
+import net.runelite.client.ui.components.ColorJButton;
 import net.runelite.client.ui.PluginPanel;
+import net.runelite.client.ui.components.colorpicker.ColorPickerManager;
 import net.runelite.client.ui.laf.RuneLiteLAF;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -88,7 +92,7 @@ public class RuneLitePageTest
 		for (ConfigItemDescriptor item : items())
 		{
 			Component runeLites = control(page, item.name());
-			if (item.getType() == boolean.class || item.getType() == Notification.class || ((Class<?>) item.getType()).isEnum())
+			if (item.getType() == boolean.class || item.getType() == Notification.class || item.getType() == Color.class || ((Class<?>) item.getType()).isEnum())
 			{
 				continue;
 			}
@@ -136,6 +140,19 @@ public class RuneLitePageTest
 			SwingUtilities.invokeAndWait(() -> change(control(page, item.name())));
 			assertFalse(item.name(), Arrays.equals(before, ourScreen()));
 		}
+	}
+
+	/** RuneLite saves black when nothing was picked before. */
+	@Test
+	public void lookingAtTheColourPickerChangesNothing() throws Exception
+	{
+		window.onlyOpenAndClose = true;
+		JPanel page = page();
+		SwingUtilities.invokeAndWait(() -> change(control(page, "Empty bar colour")));
+		SwingUtilities.invokeAndWait(() -> change(find(window.panel, "emptyBarColor")));
+		assertEquals(new Color(36, 32, 27), config.emptyBarColor());
+		// Both show opacity
+		Mockito.verify(window.pickers, Mockito.times(2)).create(Mockito.nullable(Component.class), Mockito.eq(new Color(36, 32, 27)), Mockito.eq("Empty bar colour"), Mockito.eq(false));
 	}
 
 	@Test
@@ -205,7 +222,8 @@ public class RuneLitePageTest
 
 	private static Object value(Component control)
 	{
-		return control instanceof JCheckBox ? ((JCheckBox) control).isSelected()
+		return control instanceof ColorJButton ? ((ColorJButton) control).getColor()
+			: control instanceof JCheckBox ? ((JCheckBox) control).isSelected()
 			: control instanceof JSpinner ? ((JSpinner) control).getValue()
 			: ((JComboBox<?>) control).getSelectedItem();
 	}
@@ -219,6 +237,15 @@ public class RuneLitePageTest
 		else if (control instanceof JSpinner)
 		{
 			((JSpinner) control).setValue(2);
+		}
+		else if (control instanceof ColorJButton)
+		{
+			MouseEvent click = new MouseEvent(control, MouseEvent.MOUSE_CLICKED, 0, 0, 1, 1, 1, false);
+			Arrays.stream(control.getMouseListeners()).forEach(listener -> listener.mouseClicked(click));
+		}
+		else if (control instanceof JButton)
+		{
+			((JButton) control).doClick(0);
 		}
 		else
 		{
@@ -302,7 +329,7 @@ public class RuneLitePageTest
 		{
 			try
 			{
-				page[0] = page(configManager, config, configManager.getConfigDescriptor(config));
+				page[0] = page(configManager, config, configManager.getConfigDescriptor(config), window.pickers);
 			}
 			catch (ReflectiveOperationException e)
 			{
@@ -313,12 +340,12 @@ public class RuneLitePageTest
 		return page[0];
 	}
 
-	private static JPanel page(ConfigManager configManager, Config config, ConfigDescriptor descriptor) throws ReflectiveOperationException
+	private static JPanel page(ConfigManager configManager, Config config, ConfigDescriptor descriptor, ColorPickerManager pickers) throws ReflectiveOperationException
 	{
 		Constructor<?> constructor = Class.forName(PACKAGE + "ConfigPanel").getDeclaredConstructors()[0];
 		constructor.setAccessible(true);
 		JPanel page = (JPanel) constructor.newInstance(Mockito.mock(Class.forName(PACKAGE + "PluginListPanel")), configManager,
-			Mockito.mock(PluginManager.class), Mockito.mock(ExternalPluginManager.class), null, null, null);
+			Mockito.mock(PluginManager.class), Mockito.mock(ExternalPluginManager.class), pickers, null, null);
 		Class<?> pluginType = Class.forName(PACKAGE + "PluginConfigurationDescriptor");
 		Constructor<?> plugin = pluginType.getDeclaredConstructor(String.class, String.class, String[].class, Config.class, ConfigDescriptor.class);
 		plugin.setAccessible(true);

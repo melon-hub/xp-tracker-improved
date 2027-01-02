@@ -71,6 +71,8 @@ import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.game.SkillIconManager;
 import net.runelite.client.game.SpriteManager;
+import net.runelite.client.chat.ChatMessageManager;
+import net.runelite.client.chat.QueuedMessage;
 import net.runelite.client.game.chatbox.ChatboxInput;
 import net.runelite.client.game.chatbox.ChatboxPanelManager;
 import net.runelite.client.game.chatbox.ChatboxTextInput;
@@ -107,6 +109,9 @@ public abstract class Tracker
 	public final Map<String, String> saved = new LinkedHashMap<>();
 	/** What RuneLite was asked to notify, when the setting that came with it is on. */
 	public final List<String> notified = new ArrayList<>();
+	/** What the plugin wrote in the chat. */
+	public final List<String> chat = new ArrayList<>();
+	public boolean resized;
 	public final List<Overlay> overlays = new ArrayList<>();
 	/** Ours for the skills tab's hover box, which RuneLite's doesn't have. Null when it's not on. */
 	public Overlay hoverOverlay;
@@ -303,6 +308,8 @@ public abstract class Tracker
 				return player();
 			case "createMenuEntry":
 				return menuEntry();
+			case "isResized":
+				return resized;
 			case "getSpriteOverrides":
 				return pack;
 			default:
@@ -454,6 +461,11 @@ public abstract class Tracker
 					throw new UnsupportedOperationException(i.getMethod().getName());
 			}
 		}));
+		ChatMessageManager chatMessageManager = Mockito.mock(ChatMessageManager.class, answering(i ->
+		{
+			chat.add(i.<QueuedMessage>getArgument(0).getRuneLiteFormattedMessage());
+			return null;
+		}));
 		Notifier notifier = Mockito.mock(Notifier.class, answering(i ->
 		{
 			if (i.<Notification>getArgument(0).isEnabled())
@@ -555,6 +567,7 @@ public abstract class Tracker
 				bind(ChatboxPanelManager.class).toInstance(chatbox);
 				bind(SkillIconManager.class).toInstance(ICONS);
 				bind(Notifier.class).toInstance(notifier);
+				bind(ChatMessageManager.class).toInstance(chatMessageManager);
 				bind(PluginManager.class).toInstance(pluginManager);
 			}
 		});

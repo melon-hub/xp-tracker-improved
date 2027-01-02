@@ -1,5 +1,6 @@
 package com.goalxptracker;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.GraphicsEnvironment;
 import java.awt.MouseInfo;
@@ -12,6 +13,7 @@ import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import javax.imageio.ImageIO;
+import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
@@ -20,6 +22,7 @@ import javax.swing.MenuElement;
 import javax.swing.MenuSelectionManager;
 import javax.swing.SwingUtilities;
 import net.runelite.api.Experience;
+import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.ui.components.colorpicker.RuneliteColorPicker;
 import net.runelite.client.ui.laf.RuneLiteLAF;
 import org.junit.After;
@@ -31,6 +34,7 @@ import static net.runelite.api.Skill.ATTACK;
 import static net.runelite.api.Skill.FISHING;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -376,6 +380,27 @@ public class PanelWindowTest
 		});
 		settle(200);
 		assertNull(picker());
+	}
+
+	/** Only a real window shows whether it's drawn again by itself. */
+	@Test
+	public void smallBarInTheHeaderFollowsTheSettings() throws Exception
+	{
+		click(find(tracker.sidebarPanel(), "Settings"));
+		final JButton header = (JButton) find(tracker.sidebarPanel(), "Progress bars");
+		final Component bar = header.getComponent(0);
+		SwingUtilities.invokeAndWait(() -> header.scrollRectToVisible(new Rectangle(header.getSize())));
+		settle(200);
+		final Point at = bar.getLocationOnScreen();
+		final Color before = robot.getPixelColor(at.x + bar.getWidth() - 4, at.y + bar.getHeight() / 2);
+		tracker.settings.put("emptyBarColor", new Color(0, 90, 0));
+		final ConfigChanged event = new ConfigChanged();
+		event.setGroup(GoalXpTrackerPlugin.CONFIG_GROUP);
+		event.setKey("emptyBarColor");
+		tracker.plugin.onConfigChanged(event);
+		settle(500);
+		assertNotEquals(before, robot.getPixelColor(at.x + bar.getWidth() - 4, at.y + bar.getHeight() / 2));
+		assertEquals(new Color(0, 90, 0), robot.getPixelColor(at.x + bar.getWidth() - 4, at.y + bar.getHeight() / 2));
 	}
 
 	private static Window picker()

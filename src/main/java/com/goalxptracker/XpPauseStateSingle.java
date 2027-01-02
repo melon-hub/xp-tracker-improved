@@ -43,6 +43,12 @@ class XpPauseStateSingle
 		return !pauseReasons.isEmpty();
 	}
 
+	/** Only because there was no XP for a while, not by hand or while logged out. */
+	boolean isPausedByIdling()
+	{
+		return pauseReasons.equals(EnumSet.of(XpPauseReason.PAUSED_TIMEOUT));
+	}
+
 	boolean login()
 	{
 		return pauseReasons.remove(XpPauseReason.PAUSED_LOGOUT);

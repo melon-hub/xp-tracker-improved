@@ -57,6 +57,8 @@ class RecentRate
 	/** One drop worth more than this long, and this many usual drops, is a lamp or a quest, unless another like it follows. */
 	private static final int REWARD_MINUTES = 3;
 	private static final int REWARD_DROPS = 5;
+	/** A round can take longer than the last one, or start after a walk to the bank. */
+	private static final long LATE_REWARD = 5 * MINUTE;
 	/** Big drops this close together are the lamps of one quest. */
 	private static final long SAME_QUEST = 2 * MINUTE;
 	/** Too early to tell what a normal drop is before this many. */
@@ -523,7 +525,9 @@ class RecentRate
 		// From just after a big reward up to the latest one, so it covers whole rounds
 		if (getsRewards(latest) && rewardBefore != null && rewardBefore.drops < from.drops)
 		{
-			from = rewardBefore;
+			// Long after the next one was due, they're training another way
+			from = latest.time - lastReward.time < 2 * (lastReward.time - rewardBefore.time) + LATE_REWARD ? rewardBefore
+				: lastReward.drops < from.drops ? from : lastReward;
 		}
 		return from;
 	}
@@ -542,6 +546,12 @@ class RecentRate
 	int getDrops()
 	{
 		return latest.drops - from().drops;
+	}
+
+	/** Also the ones from before a change or a reward. */
+	int getAllDrops()
+	{
+		return latest.drops;
 	}
 
 	long getSeconds()

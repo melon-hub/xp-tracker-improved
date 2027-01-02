@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.runelite.api.Experience;
 import net.runelite.api.Skill;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
@@ -48,6 +49,7 @@ public class OriginalTracker extends Tracker
 
 	private final Map<Skill, Long> trainedAt = new EnumMap<>(Skill.class);
 	private final Map<Skill, Boolean> barMarked = new EnumMap<>(Skill.class);
+	private boolean loggedIn;
 	private XpTrackerPlugin plugin;
 
 	@Override
@@ -97,6 +99,7 @@ public class OriginalTracker extends Tracker
 			if (loggingIn && !loggingIn())
 			{
 				skipXpGainedAway();
+				loggedIn = true;
 			}
 			return;
 		}
@@ -353,7 +356,46 @@ public class OriginalTracker extends Tracker
 	public void tick()
 	{
 		super.tick();
+		if (loggedIn)
+		{
+			loggedIn = false;
+			countToNextLevel();
+		}
 		noteNewBars();
+	}
+
+	/** On purpose: after passing a level on mobile, RuneLite's counts to that level until the next XP, so its XP left is below 0. Ours counts to the next one. */
+	private void countToNextLevel()
+	{
+		for (Skill skill : Skill.values())
+		{
+			final XpSnapshotSingle snapshot = plugin.getSkillSnapshot(skill);
+			if (snapshot.getEndGoalXp() <= 0 || snapshot.getEndGoalXp() >= Experience.MAX_SKILL_XP || xp.get(skill) < snapshot.getEndGoalXp())
+			{
+				continue;
+			}
+			try
+			{
+				final XpStateSingle state = ((XpState) field("xpState")).getSkill(skill);
+				state.updateGoals(state.getCurrentXp(), varps.getOrDefault(varp(skill, "START"), 0), varps.getOrDefault(varp(skill, "END"), 0));
+				if (skillsInPanel().contains(skill))
+				{
+					// Only the numbers and the bar, so paused stays as the row has it
+					final Component box = box(skill);
+					final int position = box.getParent().getComponentZOrder(box);
+					final Field paused = XpInfoBox.class.getDeclaredField("paused");
+					paused.setAccessible(true);
+					((XpPanel) field("xpPanel")).updateSkillExperience(true, paused.getBoolean(box), skill, plugin.getSkillSnapshot(skill));
+					flush();
+					box.getParent().setComponentZOrder(box, position);
+					barDrawn(skill);
+				}
+			}
+			catch (Exception e)
+			{
+				throw new AssertionError(e);
+			}
+		}
 	}
 
 	/** Rows that have come or gone. The other times a bar is drawn again, it's noted there. */

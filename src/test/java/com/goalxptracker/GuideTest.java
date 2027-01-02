@@ -1,5 +1,6 @@
 package com.goalxptracker;
 
+import java.awt.Color;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
@@ -72,6 +73,11 @@ public class GuideTest
 		{
 			final boolean minutes = setting.isAnnotationPresent(Units.class);
 			return value.equals(0) ? minutes ? "0 (off)" : "0 (all)" : value + (minutes ? " minutes" : "");
+		}
+		if (value instanceof Color)
+		{
+			assertEquals("Say what this one is called", new Color(36, 32, 27), value);
+			return "Dark brown";
 		}
 		return value.toString();
 	}

@@ -185,6 +185,14 @@ public class Gallery
 				}, t -> train(t, 100, 5)));
 			}
 		}
+		final Map<String, Color> empty = new LinkedHashMap<>();
+		empty.put("Your own colour for the empty part", new Color(38, 66, 110));
+		empty.put("See-through empty part", new Color(0, 0, 0, 0));
+		for (Map.Entry<String, Color> color : empty.entrySet())
+		{
+			row("colour-" + color.getKey().toLowerCase().replaceAll("[^a-z]+", "-"), color.getKey(),
+				target(AT_70, "80", AT_70 + (Experience.getXpForLevel(80) - AT_70) / 2, t -> t.settings.put("emptyBarColor", color.getValue()), t -> train(t, 100, 5)));
+		}
 		sheet("bar-colours", true);
 	}
 

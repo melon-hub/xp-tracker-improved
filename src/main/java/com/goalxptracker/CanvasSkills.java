@@ -30,6 +30,7 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,6 +67,10 @@ class CanvasSkills
 	/** How many XP drops it takes to catch up again, so one teleport doesn't move Magic up. */
 	private static final int CATCHES_UP_AFTER = 2;
 
+	/** A skill that was removed for now comes back after this long without XP, once it has had a few XP drops, so a teleport doesn't bring Magic back. */
+	static final long REMOVED_FOR = 10 * 60_000;
+	static final int COMES_BACK_AFTER = 3;
+
 	/** With a limit, a target that was just reached is shown first for this long. */
 	private static final long REACHED_FIRST_FOR = 60_000;
 
@@ -93,6 +98,14 @@ class CanvasSkills
 	/** Skills the player added. One that isn't shown, such as after a reset, comes back once it's trained. */
 	private final Set<Skill> wanted = EnumSet.noneOf(Skill.class);
 	private final Set<Skill> removed = EnumSet.noneOf(Skill.class);
+	/** Skills that were reset and not trained, added or given a target since. */
+	private final Set<Skill> reset = EnumSet.noneOf(Skill.class);
+	/** When each skill that was removed for now was removed or last trained. */
+	private Map<Skill, Long> removedAt = new EnumMap<>(Skill.class);
+	private final Map<String, Map<Skill, Long>> removedAtOn = new HashMap<>();
+	/** XP drops of removed skills since their break, and when the last one was. */
+	private final Map<Skill, Integer> comingBack = new EnumMap<>(Skill.class);
+	private final Map<Skill, Long> countedAt = new EnumMap<>(Skill.class);
 	/** The order the skills were last shown in, from top to bottom. */
 	private final List<Skill> order = new ArrayList<>();
 	/** The skills that had room the last time the canvas was drawn, and when each was last trained. */
@@ -123,6 +136,7 @@ class CanvasSkills
 		}
 		restored(skill);
 		trained.add(skill);
+		reset.remove(skill);
 		if (!removed.contains(skill))
 		{
 			final Shown state = shown.computeIfAbsent(skill, s -> new Shown());
@@ -166,6 +180,7 @@ class CanvasSkills
 	 */
 	synchronized void showAtLogin(Skill skill, boolean again)
 	{
+		reset.remove(skill);
 		if (!removed.contains(skill))
 		{
 			final Shown state = shown.computeIfAbsent(skill, s -> new Shown());
@@ -196,7 +211,8 @@ class CanvasSkills
 		{
 			places.keySet().stream().filter(s -> !shown.containsKey(s)).findFirst().ifPresent(s -> places.put(skill, places.remove(s)));
 		}
-		removed.remove(skill);
+		forgetRemoved(skill);
+		reset.remove(skill);
 		final Shown state = shown.computeIfAbsent(skill, s -> new Shown());
 		state.usedAt = System.currentTimeMillis();
 		state.added |= wanted.contains(skill);
@@ -204,7 +220,14 @@ class CanvasSkills
 		state.reached = null;
 	}
 
-	/** Called when the player removes a skill, so more XP doesn't bring it back. */
+	/** Called when the player removes a skill while removed skills can come back, see {@link #comesBack}. */
+	synchronized void removeForNow(Skill skill)
+	{
+		remove(skill);
+		removedAt.put(skill, System.currentTimeMillis());
+	}
+
+	/** Called when the player removes a skill, or did in an earlier session, so more XP doesn't bring it back. */
 	synchronized void remove(Skill skill)
 	{
 		shown.remove(skill);
@@ -212,9 +235,73 @@ class CanvasSkills
 		removed.add(skill);
 	}
 
+	/**
+	 * Called for each XP drop, before {@link #gained}. One that wasn't removed for now, or that was before a restart, has had its break.
+	 *
+	 * @param can whether removed skills come back by themselves
+	 * @return whether it was removed, and this drop brings it back
+	 */
+	synchronized boolean comesBack(Skill skill, boolean can)
+	{
+		if (!removed.contains(skill))
+		{
+			return false;
+		}
+		final long now = System.currentTimeMillis();
+		if (removedAt.containsKey(skill) && (!can || now - removedAt.get(skill) < REMOVED_FOR))
+		{
+			removedAt.put(skill, now);
+			return false;
+		}
+		if (!can)
+		{
+			return false;
+		}
+		removedAt.remove(skill);
+		final int drops = !trained.contains(skill) || idle(skill) >= REMOVED_FOR ? 0 : comingBack.getOrDefault(skill, 0);
+		// Several drops at once are one
+		if (drops == 0 || now - countedAt.get(skill) >= 1000)
+		{
+			countedAt.put(skill, now);
+			comingBack.put(skill, drops + 1);
+		}
+		if (comingBack.get(skill) < COMES_BACK_AFTER)
+		{
+			return false;
+		}
+		forgetRemoved(skill);
+		return true;
+	}
+
+	/** Each account and special world has its own removed skills. Called after {@link #resetAll}. */
+	synchronized void setProfile(String profile)
+	{
+		removedAt = removedAtOn.computeIfAbsent(profile, p -> new EnumMap<>(Skill.class));
+	}
+
+	/** Called when the plugin is turned off. */
+	synchronized void forgetProfiles()
+	{
+		removedAtOn.clear();
+	}
+
+	private void forgetRemoved(Skill skill)
+	{
+		removed.remove(skill);
+		removedAt.remove(skill);
+		comingBack.remove(skill);
+	}
+
+	/** Whether it was reset and not trained, added or given a target since. */
+	synchronized boolean isReset(Skill skill)
+	{
+		return reset.contains(skill);
+	}
+
 	/** Takes a skill off until it's trained again. One the player removed stays off. */
 	synchronized void reset(Skill skill)
 	{
+		reset.add(skill);
 		shown.remove(skill);
 		lastXpAt.remove(skill);
 		trained.remove(skill);
@@ -230,6 +317,9 @@ class CanvasSkills
 		reachedAt.clear();
 		wanted.clear();
 		removed.clear();
+		reset.clear();
+		removedAt = new EnumMap<>(Skill.class);
+		comingBack.clear();
 		order.clear();
 		places.clear();
 		behind.clear();
@@ -423,9 +513,10 @@ class CanvasSkills
 			&& (!shown.containsKey(skill) || System.currentTimeMillis() - shown.get(skill).usedAt >= after);
 	}
 
-	synchronized List<Skill> get(Predicate<Skill> hasGoal)
+	/** @param isPicked whether the canvas may show it. One it doesn't show never takes another's place. */
+	synchronized List<Skill> get(Predicate<Skill> hasGoal, Predicate<Skill> isPicked)
 	{
-		final long latest = shown.keySet().stream().mapToLong(s -> lastXpAt.getOrDefault(s, 0L)).max().orElse(0);
+		final long latest = shown.keySet().stream().filter(isPicked).mapToLong(s -> lastXpAt.getOrDefault(s, 0L)).max().orElse(0);
 		final List<Skill> old = shown.entrySet().stream()
 			.filter(e -> !e.getValue().added && latest - e.getValue().usedAt > LEAVES_AFTER && !hasGoal.test(e.getKey())).map(Map.Entry::getKey).collect(Collectors.toList());
 		shown.keySet().removeAll(old);

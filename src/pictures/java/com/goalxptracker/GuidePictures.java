@@ -333,6 +333,7 @@ class GuidePictures
 			new Label("Click a stat in the preview to change it", spot(panel, "screen", 0.87, 0.22)),
 			new Label("Choose how many skills show at once", spot(panel, "skillsToShow", 0.8, 0.5)),
 			new Label("Also show skills that don't have a target", spot(panel, "showTrainedSkills", 0.97, 0.5)),
+			new Label("Leave your combat skills out of that", spot(panel, "hideCombatSkills", 0.97, 0.5)),
 			new Label("Get a notification when you reach a target", spot(panel, "notifyTarget", 0.97, 0.5)));
 		part("settings-side", tab, panel, "Side panel", "Progress bars",
 			new Label("Undo a preset you tried", spot(panel, "Actions", 0.93, -0.6)),

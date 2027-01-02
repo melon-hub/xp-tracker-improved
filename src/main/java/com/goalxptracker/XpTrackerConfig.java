@@ -25,6 +25,8 @@
  */
 package com.goalxptracker;
 
+import java.awt.Color;
+import net.runelite.client.config.Alpha;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
@@ -122,6 +124,19 @@ public interface XpTrackerConfig extends Config
 
 	@ConfigItem(
 		position = 3,
+		keyName = "hideCombatSkills",
+		name = "Hide combat skills",
+		description = "Combat skills don't show up when you train them."
+			+ "<br>You'll still see any you add or set a target for.",
+		section = gameScreenSection
+	)
+	default boolean hideCombatSkills()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		position = 4,
 		keyName = "currentLevelOnIcon",
 		name = "Show current level",
 		description = "Shows your current level in yellow. One box and Classic only show it if the bar covers more than one level.",
@@ -133,7 +148,7 @@ public interface XpTrackerConfig extends Config
 	}
 
 	@ConfigItem(
-		position = 4,
+		position = 5,
 		keyName = "matchResourcePack",
 		name = "Match resource pack",
 		description = "Draws your canvas boxes with your resource pack's artwork."
@@ -146,7 +161,7 @@ public interface XpTrackerConfig extends Config
 	}
 
 	@ConfigItem(
-		position = 5,
+		position = 6,
 		keyName = "canvasStat1",
 		name = "First stat",
 		description = CANVAS_ACTIONS_HINT,
@@ -158,7 +173,7 @@ public interface XpTrackerConfig extends Config
 	}
 
 	@ConfigItem(
-		position = 6,
+		position = 7,
 		keyName = "canvasStat2",
 		name = "Second stat",
 		description = CANVAS_ACTIONS_HINT,
@@ -170,7 +185,7 @@ public interface XpTrackerConfig extends Config
 	}
 
 	@ConfigItem(
-		position = 7,
+		position = 8,
 		keyName = "skillTabOverlayMenuOptions",
 		name = "Skills tab: Add to canvas",
 		description = "Adds an option to show or hide a skill on the canvas when you right-click it in the skills tab."
@@ -183,7 +198,7 @@ public interface XpTrackerConfig extends Config
 	}
 
 	@ConfigItem(
-		position = 8,
+		position = 9,
 		keyName = "notifyTarget",
 		name = "Notify at target",
 		description = "Sends a RuneLite notification when you reach a target."
@@ -269,7 +284,7 @@ public interface XpTrackerConfig extends Config
 	}
 
 	@ConfigItem(
-		position = 12,
+		position = 13,
 		keyName = "intermediateLevelMarkers",
 		name = "Level markers",
 		description = "Marks the levels along the bar, or as many as fit.",
@@ -292,6 +307,20 @@ public interface XpTrackerConfig extends Config
 	default DefaultBarColor defaultBarColor()
 	{
 		return DefaultBarColor.RUNELITE;
+	}
+
+	/** Starts as a colour and not as nothing picked, because RuneLite's page saves black when its colour picker is opened and closed. */
+	@Alpha
+	@ConfigItem(
+		position = 12,
+		keyName = "emptyBarColor",
+		name = "Empty bar colour",
+		description = "The part of the bar you haven't filled yet. Lower the opacity to see through it.",
+		section = barSection
+	)
+	default Color emptyBarColor()
+	{
+		return BarColor.EMPTY_START;
 	}
 
 	@ConfigItem(

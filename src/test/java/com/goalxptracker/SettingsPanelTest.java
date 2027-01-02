@@ -1,5 +1,6 @@
 package com.goalxptracker;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
@@ -33,6 +34,7 @@ import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.ui.laf.RuneLiteLAF;
 import net.runelite.client.util.LinkBrowser;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -68,7 +70,7 @@ public class SettingsPanelTest
 		{
 			// Any other type needs a new kind of control
 			final Class<?> type = (Class<?>) item.getType();
-			assertTrue(item.name(), type.isEnum() || List.of(boolean.class, int.class, Notification.class).contains(type));
+			assertTrue(item.name(), type.isEnum() || List.of(boolean.class, int.class, Notification.class, Color.class).contains(type));
 			// Opens this panel, so it's only on RuneLite's page
 			assertEquals(item.name(), item.key().equals("openVisualSettings") ? 0 : 1, find(window.panel, Component.class).stream().filter(c -> item.key().equals(c.getName())).count());
 		}
@@ -678,6 +680,35 @@ public class SettingsPanelTest
 	}
 
 	@Test
+	public void emptyBarColourIsPickedAndResetOnOurScreen() throws Exception
+	{
+		final XpTrackerConfig config = configManager.getConfig(XpTrackerConfig.class);
+		click("Progress bars");
+		final List<Integer> before = preview();
+		final int height = window.panel.getPreferredSize().height;
+		final int[] standard = look(control("Default empty bar colour"));
+		final int[] custom = look(control("emptyBarColor"));
+		final int[] small = look(((Container) control("Progress bars")).getComponent(0));
+		click("emptyBarColor");
+		assertEquals(SettingsWindow.PICKED, config.emptyBarColor());
+		assertFalse(before.equals(preview()));
+		assertFalse("Default isn't the picked one now", Arrays.equals(standard, look(control("Default empty bar colour"))));
+		assertFalse("Custom shows the colour", Arrays.equals(custom, look(control("emptyBarColor"))));
+		assertFalse("so does the small bar", Arrays.equals(small, look(((Container) control("Progress bars")).getComponent(0))));
+		assertEquals("nothing moves", height, window.panel.getPreferredSize().height);
+		click("Default empty bar colour");
+		assertEquals(before, preview());
+		assertArrayEquals(standard, look(control("Default empty bar colour")));
+		assertArrayEquals(custom, look(control("emptyBarColor")));
+		assertArrayEquals(small, look(((Container) control("Progress bars")).getComponent(0)));
+
+		click("emptyBarColor");
+		click("Reset all settings");
+		click("Reset all settings");
+		assertEquals(before, preview());
+	}
+
+	@Test
 	public void sectionsStayOpen() throws Exception
 	{
 		assertFalse(control("pauseSkillAfter").getParent().getParent().isVisible());
@@ -941,6 +972,17 @@ public class SettingsPanelTest
 	private List<ConfigItemDescriptor> items()
 	{
 		return new ArrayList<>(configManager.getConfigDescriptor(configManager.getConfig(XpTrackerConfig.class)).getItems());
+	}
+
+	private static int[] look(Component part) throws Exception
+	{
+		final BufferedImage image = new BufferedImage(70, 20, BufferedImage.TYPE_INT_RGB);
+		SwingUtilities.invokeAndWait(() ->
+		{
+			part.setSize(70, 20);
+			part.paint(image.createGraphics());
+		});
+		return image.getRGB(0, 0, 70, 20, null, 0, 70);
 	}
 
 	private Component control(String key)

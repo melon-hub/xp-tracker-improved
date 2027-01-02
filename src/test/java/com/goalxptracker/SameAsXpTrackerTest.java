@@ -279,10 +279,18 @@ public class SameAsXpTrackerTest
 	 * are read as they are, and again after each targeted skill has had a drop.
 	 */
 	static boolean targetStep(String id, String input, Tracker original, Tracker replica, Play play, Map<Skill, int[]> goals,
-		Set<Skill> removed, boolean settle, boolean draw) throws Exception
+		Set<Skill> removed, Set<Skill> passed, boolean settle, boolean draw) throws Exception
 	{
 		String originalError = attempt(original, play);
 		String replicaError = attempt(replica, play);
+		for (Skill skill : passed)
+		{
+			// On purpose: a box that was only there for a target leaves once you stop training after passing it. ResetTest checks when
+			if (!replica.onCanvas(skill) && original.onCanvas(skill))
+			{
+				original.choose(skill, "Remove from canvas");
+			}
+		}
 		if (settle)
 		{
 			// The only difference allowed here is that ours already counts to a target, so where it does, RuneLite's is

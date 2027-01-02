@@ -108,7 +108,7 @@ class SettingsPreview
 		this.plugin = plugin;
 		this.config = config;
 		this.configManager = configManager;
-		classicBox = new XpInfoBoxOverlay(plugin, config, SKILL, iconManager.getSkillImage(SKILL))
+		classicBox = new XpInfoBoxOverlay(plugin, config, SKILL, iconManager)
 		{
 			@Override
 			XpSnapshotSingle getSnapshot()
@@ -220,13 +220,14 @@ class SettingsPreview
 		final int most = config.skillsToShow();
 		boxDescription.setText(config.canvasBox() == CanvasBox.CLASSIC ? config.canvasBox().getDescription()
 			: most > 0 ? "Up to " + most + (most == 1 ? " skill" : " skills")
-			: config.showTrainedSkills() ? "Skills show up when you train them" : config.canvasBox().getDescription());
+			: config.showTrainedSkills() ? config.hideCombatSkills() ? "Skills you train show up, except combat" : "Skills show up when you train them" : config.canvasBox().getDescription());
 		final List<XpPanelLabel> onCanvas = List.of(config.canvasStat1(), config.canvasStat2());
 		for (int i = 0; i < onCanvas.size(); i++)
 		{
 			// Classic shows actions for every skill.
 			canvasChoices.get(i).showHint(onCanvas.get(i).isActions() && config.canvasBox() != CanvasBox.CLASSIC ? XpTrackerConfig.ACTIONS_HINT : "");
 		}
+		infoBox.updateIcons();
 		infoBox.update(true, false, snapshot);
 		final List<XpPanelLabel> picked = List.of(config.xpPanelLabel1(), config.xpPanelLabel2(), config.xpPanelLabel3(), config.xpPanelLabel4());
 		for (int i = 0; i < picked.size(); i++)

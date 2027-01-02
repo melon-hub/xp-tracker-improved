@@ -63,6 +63,7 @@ class GameFrame
 	/** Null without a pack, and until all of them are loaded. The settings preview reads it on Swing's thread. */
 	private volatile BufferedImage[] images;
 	private volatile boolean light;
+	private volatile Color color;
 
 	@Inject
 	GameFrame(Client client, SpriteManager spriteManager)
@@ -110,7 +111,7 @@ class GameFrame
 				return null;
 			}
 		}
-		light = brightness(loaded[0]) > LIGHT;
+		measure(loaded[0]);
 		return loaded;
 	}
 
@@ -120,18 +121,24 @@ class GameFrame
 		return sprite.getWidth() <= 0 || sprite.getHeight() <= 0 ? new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB) : sprite.toBufferedImage();
 	}
 
-	private static int brightness(BufferedImage image)
+	private void measure(BufferedImage image)
 	{
-		long total = 0;
+		long red = 0;
+		long green = 0;
+		long blue = 0;
 		for (int y = 0; y < image.getHeight(); y++)
 		{
 			for (int x = 0; x < image.getWidth(); x++)
 			{
 				final Color color = new Color(image.getRGB(x, y));
-				total += color.getRed() + color.getGreen() + color.getBlue();
+				red += color.getRed();
+				green += color.getGreen();
+				blue += color.getBlue();
 			}
 		}
-		return (int) (total / (3L * image.getWidth() * image.getHeight()));
+		final long pixels = (long) image.getWidth() * image.getHeight();
+		color = new Color((int) (red / pixels), (int) (green / pixels), (int) (blue / pixels));
+		light = (red + green + blue) / (3 * pixels) > LIGHT;
 	}
 
 	boolean isReady()
@@ -142,6 +149,12 @@ class GameFrame
 	boolean isLight()
 	{
 		return light;
+	}
+
+	/** The background's average colour. */
+	Color getColor()
+	{
+		return color;
 	}
 
 	void draw(Graphics2D graphics, Rectangle box)

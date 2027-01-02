@@ -118,6 +118,7 @@ class XpInfoBox extends JPanel
 
 	// Contains skill icon
 	private final JLabel compactSkillIcon;
+	private final SkillIconManager iconManager;
 
 	private final LevelMarkerPanelBar progressBar = new LevelMarkerPanelBar();
 
@@ -146,6 +147,7 @@ class XpInfoBox extends JPanel
 		this.xpTrackerConfig = xpTrackerConfig;
 		this.panel = panel;
 		this.skill = skill;
+		this.iconManager = iconManager;
 
 		setLayout(new BorderLayout());
 		setBorder(new EmptyBorder(5, 0, 0, 0));
@@ -243,7 +245,7 @@ class XpInfoBox extends JPanel
 		statsPanel.add(bottomLeftStat);  // bottom left
 		statsPanel.add(bottomRightStat); // bottom right
 
-		headerSkillIcon = getSkillIcon(iconManager, skill, 35, 35, false);
+		headerSkillIcon = getSkillIcon(35, 35);
 		headerPanel.add(headerSkillIcon, BorderLayout.WEST);
 		headerPanel.add(statsPanel, BorderLayout.CENTER);
 
@@ -253,12 +255,12 @@ class XpInfoBox extends JPanel
 		progressWrapper.setBorder(DEFAULT_PROGRESS_WRAPPER_BORDER);
 
 		progressBar.setMaximumValue(100);
-		progressBar.setBackground(new Color(61, 56, 49));
 		updateBarColor();
 		progressBar.setDimmedText("Paused");
 
-		compactSkillIcon = getSkillIcon(iconManager, skill, 25, 16, true);
+		compactSkillIcon = getSkillIcon(25, 16);
 		compactSkillIcon.setVisible(false);
+		updateIcons();
 
 		progressWrapper.add(compactSkillIcon, BorderLayout.WEST);
 		progressWrapper.add(progressBar, BorderLayout.CENTER);
@@ -364,9 +366,17 @@ class XpInfoBox extends JPanel
 		return new TargetPopup(xpTrackerPlugin, client, skill, getWidth(), () -> popupClosedAt = EventQueue.getMostRecentEventTime());
 	}
 
+	void updateIcons()
+	{
+		headerSkillIcon.setIcon(new ImageIcon(iconManager.getSkillImage(skill)));
+		compactSkillIcon.setIcon(new ImageIcon(iconManager.getSkillImage(skill, true)));
+	}
+
 	void updateBarColor()
 	{
 		progressBar.setForeground(xpTrackerPlugin.getBarColor(skill, progress));
+		// Swing doesn't clear what's behind a see-through background, so mix the two colours instead.
+		progressBar.setBackground(BarColor.over(xpTrackerPlugin.getEmptyBarColor(BarColor.EMPTY), ColorScheme.DARKER_GRAY_COLOR));
 	}
 
 	private void setCompactView(final boolean compact)
@@ -379,11 +389,10 @@ class XpInfoBox extends JPanel
 		firePropertyChange(COMPACT, before, compact);
 	}
 
-	private static JLabel getSkillIcon(SkillIconManager iconManager, Skill skill, int width, int height, boolean small)
+	private static JLabel getSkillIcon(int width, int height)
 	{
 		JLabel skillIcon = new JLabel();
 
-		skillIcon.setIcon(new ImageIcon(iconManager.getSkillImage(skill, small)));
 		skillIcon.setPreferredSize(new Dimension(width, height));
 		skillIcon.setHorizontalAlignment(SwingConstants.CENTER);
 		skillIcon.setVerticalAlignment(SwingConstants.CENTER);

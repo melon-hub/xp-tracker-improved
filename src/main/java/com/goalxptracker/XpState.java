@@ -136,10 +136,12 @@ class XpState
 		overall.setStartXp(overall.getStartXp() + Math.max(0, currentXp - overall.getCurrentXp()));
 	}
 
-	void tick(Skill skill, long delta)
+	/** While it's paused its time stands still, but a long break still has to be noticed. */
+	void tick(Skill skill, long delta, boolean paused)
 	{
 		final XpStateSingle state = getSkill(skill);
-		tick(state, delta);
+		state.addWait(delta);
+		tick(state, paused ? 0 : delta);
 	}
 
 	void tickOverall(long delta)
@@ -157,9 +159,8 @@ class XpState
 			final long now = System.currentTimeMillis();
 			// A long, because 35,792 minutes in milliseconds is too big for an int.
 			final long resetAfterMillis = resetAfterMinutes * 60L * 1000;
-			final long lastChangeMillis = state.getLastChangeMillis();
-			// When pauseSkillAfter is 0, it is effectively disabled
-			if (lastChangeMillis != 0 && (now - lastChangeMillis) >= resetAfterMillis)
+			final long breakSince = state.getBreakSince();
+			if (breakSince != 0 && now - breakSince >= resetAfterMillis)
 			{
 				state.stopped();
 			}

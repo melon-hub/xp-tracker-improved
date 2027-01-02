@@ -60,6 +60,11 @@ class XpPauseState
 		return findPauseState(skill).isPaused();
 	}
 
+	boolean isPausedByIdling(Skill skill)
+	{
+		return findPauseState(skill).isPausedByIdling();
+	}
+
 	boolean isOverallPaused()
 	{
 		return overall.isPaused();

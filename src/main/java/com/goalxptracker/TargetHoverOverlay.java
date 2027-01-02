@@ -119,7 +119,8 @@ class TargetHoverOverlay extends Overlay
 		}
 
 		final Rectangle bar = new Rectangle(x + PADDING, y + HEIGHT - PADDING - BAR_HEIGHT, width - PADDING * 2, BAR_HEIGHT);
-		graphics.setColor(BarColor.EMPTY);
+		// The box is pale yellow, and the bar's white text can't be read on that. So a see-through colour has the usual brown behind it.
+		graphics.setColor(BarColor.over(plugin.getEmptyBarColor(BarColor.EMPTY), BarColor.EMPTY));
 		graphics.fill(bar);
 		final int filled = (int) (bar.width * progress);
 		graphics.setColor(plugin.getBarColor(skill, progress));

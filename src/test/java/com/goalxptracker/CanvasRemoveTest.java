@@ -205,8 +205,14 @@ public class CanvasRemoveTest
 		play(CanvasBox.SLIM_BARS, 1);
 		tracker.choose(STRENGTH, "Remove from canvas");
 		tracker.pass(60 * MINUTE);
-		train(STRENGTH, 60);
+		for (int i = 0; i < 2; i++)
+		{
+			train(STRENGTH, 3);
+			assertEquals(Collections.emptyList(), shown());
+		}
 		assertEquals(Collections.emptyList(), shown());
+		train(STRENGTH, 60);
+		assertEquals("its own place, see TrainedSkillsTest", Collections.singletonList(STRENGTH), shown());
 	}
 
 	@Test
@@ -253,8 +259,8 @@ public class CanvasRemoveTest
 		{
 			tracker.switchTo(2, WorldType.MEMBERS);
 			tracker.pass(1000);
-			tracker.gain(STRENGTH, 40);
-			assertEquals("the other account didn't remove it", !classic, shown().contains(STRENGTH));
+			tracker.choose(STRENGTH, "Add to canvas");
+			assertTrue("the other account didn't remove it", shown().contains(STRENGTH));
 			tracker.switchTo(1, WorldType.MEMBERS);
 		});
 		steps.put("another world type and back", () ->
@@ -276,6 +282,8 @@ public class CanvasRemoveTest
 			{
 				final String at = box + ", " + step.getKey();
 				logIn();
+				// With it on, a removed skill comes back after a break, see TrainedSkillsTest.
+				tracker.settings.put("showTrainedSkills", false);
 				play(box, 0);
 				assertTrue(at, shown().contains(STRENGTH));
 				tracker.choose(STRENGTH, "Remove from canvas");

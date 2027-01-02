@@ -335,7 +335,7 @@ public class SettingsChangesTest
 			setConfig(state, config);
 			state.updateSkill(ATTACK, 1_000, -1, -1);
 			state.updateSkill(ATTACK, 2_000, -1, -1);
-			state.tick(ATTACK, 60_000);
+			state.tick(ATTACK, 60_000, false);
 			assertTrue(minutes + " minutes", state.getSkillSnapshot(ATTACK).getXpPerHour() > 0);
 		}
 	}

@@ -40,7 +40,9 @@ public class SavedNamesTest
 			"canvasStat2",
 			"currentLevelOnIcon",
 			"defaultBarColor",
+			"emptyBarColor",
 			"hideAfter",
+			"hideCombatSkills",
 			"hideMaxed",
 			"idleAfter",
 			"intermediateLevelMarkers",
@@ -106,6 +108,14 @@ public class SavedNamesTest
 		assertEquals("removed", tracker.saved.get(PROFILE + "canvas_ATTACK"));
 		tracker.choose(Skill.ATTACK, "Add to canvas");
 		assertEquals("added", tracker.saved.get(PROFILE + "canvas_ATTACK"));
+	}
+
+	@Test
+	public void whatsNew() throws Exception
+	{
+		final ReplicaTracker tracker = new ReplicaTracker();
+		tracker.launch();
+		assertEquals(WhatsNew.VERSION, tracker.configured.get("whatsNewSeen"));
 	}
 
 	@Test

@@ -64,11 +64,12 @@ public class TargetPopupTest
 		tracker.gain(ATTACK, 100);
 	}
 
-	/** The settings that were changed, without the plugin's own note that it changed a default. */
+	/** The settings that were changed, without the plugin's own notes. */
 	private Map<String, String> picked()
 	{
 		final Map<String, String> picked = new HashMap<>(tracker.configured);
 		picked.remove("newResetTime");
+		picked.remove(WhatsNew.SEEN);
 		return picked;
 	}
 

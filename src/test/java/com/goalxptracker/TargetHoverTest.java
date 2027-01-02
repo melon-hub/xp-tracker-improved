@@ -8,6 +8,8 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
 import net.runelite.api.Experience;
@@ -241,6 +243,25 @@ public class TargetHoverTest
 		// A box 71 high on a window 110 high: no room above or below it
 		assertEquals("above the skill, so the bottoms line up", new Point(431, 40), TargetHoverOverlay.place(new Rectangle(560, 20, 130, 71), true, 130, 51, 765, 110));
 		assertEquals("under the skill, so the tops do", new Point(431, 20), TargetHoverOverlay.place(new Rectangle(560, 20, 130, 71), false, 130, 51, 765, 110));
+	}
+
+	@Test
+	public void emptyPartOfTheBarHasThePickedColour()
+	{
+		tracker.hoverBox = box("Attack XP:", new Rectangle(560, 250, 130, 43));
+		tracker.typeTarget(Skill.ATTACK, "99");
+		Map<Color, Color> shown = new LinkedHashMap<>();
+		shown.put(new Color(36, 32, 27), new Color(61, 56, 49));
+		shown.put(Color.BLUE, Color.BLUE);
+		// Not the hover's own yellow, or the white text can't be read
+		shown.put(new Color(0, 0, 255, 0), new Color(61, 56, 49));
+		shown.forEach((picked, expected) ->
+		{
+			tracker.settings.put("emptyBarColor", picked);
+			BufferedImage image = new BufferedImage(tracker.canvas.width, tracker.canvas.height, BufferedImage.TYPE_INT_ARGB);
+			Rectangle drawn = drawn(image);
+			assertEquals(expected, new Color(image.getRGB(drawn.x + drawn.width - 8, drawn.y + drawn.height - 12)));
+		});
 	}
 
 	/** Draws build/hover.png, to check by eye. */

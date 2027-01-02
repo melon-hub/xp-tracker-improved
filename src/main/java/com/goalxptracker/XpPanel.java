@@ -46,18 +46,18 @@ import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import net.runelite.api.Client;
 import net.runelite.api.Skill;
-import net.runelite.client.game.SkillIconManager;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.ui.components.DragAndDropReorderPane;
 import net.runelite.client.ui.components.PluginErrorPanel;
-import net.runelite.client.util.ImageUtil;
 
 class XpPanel extends PluginPanel
 {
 	private final Map<Skill, XpInfoBox> infoBoxes = new HashMap<>();
 
+	private final SkillIcons skillIcons;
+	private final JLabel overallIcon;
 	private final JLabel overallExpGained = new JLabel(XpInfoBox.htmlLabel("Gained: ", 0));
 	private final JLabel overallExpHour = new JLabel(XpInfoBox.htmlLabel("Per hour: ", 0));
 
@@ -69,7 +69,7 @@ class XpPanel extends PluginPanel
 	/* This displays the "No exp gained" text */
 	private final PluginErrorPanel errorPanel = new PluginErrorPanel();
 
-	XpPanel(GoalXpTrackerPlugin xpTrackerPlugin, XpTrackerConfig xpTrackerConfig, Client client, SkillIconManager iconManager)
+	XpPanel(GoalXpTrackerPlugin xpTrackerPlugin, XpTrackerConfig xpTrackerConfig, Client client, SkillIcons skillIcons)
 	{
 		super();
 
@@ -112,7 +112,9 @@ class XpPanel extends PluginPanel
 		popupMenu.add(unpauseAll);
 		overallPanel.setComponentPopupMenu(popupMenu);
 
-		final JLabel overallIcon = new JLabel(new ImageIcon(ImageUtil.loadImageResource(getClass(), "/skill_icons/overall.png")));
+		this.skillIcons = skillIcons;
+		overallIcon = new JLabel(new ImageIcon(skillIcons.getTotal()));
+		overallIcon.setPreferredSize(skillIcons.getTotalSize());
 
 		final JPanel overallInfo = new JPanel();
 		overallInfo.setBackground(ColorScheme.DARKER_GRAY_COLOR);
@@ -172,7 +174,7 @@ class XpPanel extends PluginPanel
 
 		for (Skill skill : Skill.values())
 		{
-			final XpInfoBox infoBox = new XpInfoBox(xpTrackerPlugin, xpTrackerConfig, client, infoBoxPanel, skill, iconManager);
+			final XpInfoBox infoBox = new XpInfoBox(xpTrackerPlugin, xpTrackerConfig, client, infoBoxPanel, skill, skillIcons);
 			infoBox.addPropertyChangeListener(XpInfoBox.COMPACT, e -> updateShrinkAll());
 			infoBoxes.put(skill, infoBox);
 		}
@@ -201,6 +203,12 @@ class XpPanel extends PluginPanel
 	void updateBarColors()
 	{
 		infoBoxes.values().forEach(XpInfoBox::updateBarColor);
+	}
+
+	void updateIcons()
+	{
+		overallIcon.setIcon(new ImageIcon(skillIcons.getTotal()));
+		infoBoxes.values().forEach(XpInfoBox::updateIcons);
 	}
 
 	void resetAllInfoBoxes()

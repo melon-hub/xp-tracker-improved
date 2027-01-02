@@ -35,6 +35,7 @@ import lombok.Getter;
 import net.runelite.api.Experience;
 import net.runelite.api.MenuAction;
 import net.runelite.api.Skill;
+import net.runelite.client.game.SkillIconManager;
 import net.runelite.client.ui.FontManager;
 import static net.runelite.client.ui.overlay.OverlayManager.OPTION_CONFIGURE;
 import net.runelite.client.ui.overlay.OverlayPanel;
@@ -59,7 +60,7 @@ class XpInfoBoxOverlay extends OverlayPanel
 
 	@Getter(AccessLevel.PACKAGE)
 	private final Skill skill;
-	private final BufferedImage icon;
+	private final SkillIconManager iconManager;
 	private int widerBy;
 	/** The size it had the frame before, as RuneLite does for its own background. */
 	private Dimension size = new Dimension();
@@ -68,13 +69,13 @@ class XpInfoBoxOverlay extends OverlayPanel
 		GoalXpTrackerPlugin plugin,
 		XpTrackerConfig config,
 		Skill skill,
-		BufferedImage icon)
+		SkillIconManager iconManager)
 	{
 		super(plugin);
 		this.plugin = plugin;
 		this.config = config;
 		this.skill = skill;
-		this.icon = icon;
+		this.iconManager = iconManager;
 		panelComponent.setGap(new Point(0, XP_AND_PROGRESS_BAR_GAP));
 		iconXpSplitPanel.setBorder(XP_AND_ICON_COMPONENT_BORDER);
 		iconXpSplitPanel.setBackgroundColor(null);
@@ -123,6 +124,7 @@ class XpInfoBoxOverlay extends OverlayPanel
 		final boolean showLevel = config.showCurrentLevel()
 			&& snapshot.getStartLevel() < Experience.MAX_VIRT_LEVEL
 			&& Experience.getXpForLevel(snapshot.getStartLevel() + 1) < snapshot.getEndGoalXp();
+		final BufferedImage icon = iconManager.getSkillImage(skill);
 		final ImageComponent imageComponent = showLevel
 			? new LevelIcon(icon, Experience.getLevelForXp(snapshot.getEndGoalXp() - snapshot.getXpRemainingToGoal()))
 			: new ImageComponent(icon);
@@ -147,6 +149,8 @@ class XpInfoBoxOverlay extends OverlayPanel
 
 		final ProgressBarComponent progressBarComponent = new LevelMarkerBar(
 			plugin.getBarColor(skill, snapshot.getSkillProgressToGoal() / 100),
+			plugin.getEmptyBarColor(BarColor.EMPTY),
+			plugin.getBoxColor(),
 			progress,
 			XpInfoBox.intermediateLevels(config, snapshot),
 			String.valueOf(snapshot.getStartLevel()),
@@ -193,7 +197,7 @@ class XpInfoBoxOverlay extends OverlayPanel
 	 */
 	int getTextLeft()
 	{
-		return BORDER_SIZE + getEdge() + XP_AND_ICON_COMPONENT_BORDER.x + icon.getWidth() + XP_AND_ICON_GAP;
+		return BORDER_SIZE + getEdge() + XP_AND_ICON_COMPONENT_BORDER.x + iconManager.getSkillImage(skill).getWidth() + XP_AND_ICON_GAP;
 	}
 
 	/** RuneLite calls this right after drawing the box, while the mouse is on it. */
