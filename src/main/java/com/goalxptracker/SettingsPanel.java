@@ -32,8 +32,10 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.LayoutManager;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.text.ParseException;
@@ -75,6 +77,8 @@ import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
+import net.runelite.client.ui.overlay.OverlayUtil;
+import net.runelite.client.ui.overlay.components.TextComponent;
 import net.runelite.client.util.ImageUtil;
 import net.runelite.client.util.LinkBrowser;
 import net.runelite.client.util.SwingUtil;
@@ -85,9 +89,12 @@ import net.runelite.client.util.SwingUtil;
 class SettingsPanel extends PluginPanel
 {
 	private static final String GROUP = GoalXpTrackerPlugin.CONFIG_GROUP;
-	private static final List<String> NOT_FOR_CLASSIC = List.of("skillsToShow", "idleAfter", "showTrainedSkills");
+	private static final String HIDE_COMBAT = "hideCombatSkills";
+	private static final List<String> NOT_FOR_CLASSIC = List.of("skillsToShow", "idleAfter", "showTrainedSkills", HIDE_COMBAT);
 	private static final int RESET_CONFIRM_MILLIS = 4000;
 	static final int TICK = 11;
+	private static final int SQUARE = 10;
+	private static final Dimension CHOICE = new Dimension(50, 20);
 	private static final String OPEN_SECTIONS = "settingsSections";
 	/** Lighter than the headers, so the sections stand out. */
 	private static final Color SECTION = new Color(52, 52, 52);
@@ -143,10 +150,7 @@ class SettingsPanel extends PluginPanel
 
 		setBorder(new EmptyBorder(0, 0, SIDE, 0));
 		setLayout(new DynamicGridLayout(0, 1, 0, 8));
-		SwingUtil.removeButtonDecorations(undo);
-		undo.setForeground(ColorScheme.BRAND_ORANGE);
-		undo.setFont(FontManager.getRunescapeSmallFont());
-		undo.setCursor(new Cursor(Cursor.HAND_CURSOR));
+		textButton(undo);
 		undo.addActionListener(e ->
 		{
 			final List<String> before = lookBefore;
@@ -211,6 +215,14 @@ class SettingsPanel extends PluginPanel
 		undo.setVisible(lookBefore != null);
 	}
 
+	private static void textButton(JButton button)
+	{
+		SwingUtil.removeButtonDecorations(button);
+		button.setForeground(ColorScheme.BRAND_ORANGE);
+		button.setFont(FontManager.getRunescapeSmallFont());
+		button.setCursor(new Cursor(Cursor.HAND_CURSOR));
+	}
+
 	static void markPicked(JButton button, boolean picked)
 	{
 		button.setForeground(picked ? ColorScheme.BRAND_ORANGE : Color.WHITE);
@@ -248,6 +260,7 @@ class SettingsPanel extends PluginPanel
 					break;
 				case XpTrackerConfig.barSection:
 					picked = new PickedColor();
+					controls.add(picked::repaint);
 					contents.add(SettingsPreview.caption("Default, unless a skill has its own"));
 					final JLabel changes = SettingsPreview.caption("");
 					controls.add(() -> changes.setText(config.defaultBarColor() == DefaultBarColor.RUNELITE
@@ -259,7 +272,7 @@ class SettingsPanel extends PluginPanel
 					// The other sections have no preview.
 			}
 			// Settings with a list of choices are picked on the preview.
-			items.stream().filter(item -> !((Class<?>) item.getType()).isEnum()).forEach(item -> contents.add(NOT_FOR_CLASSIC.contains(item.key()) ? notForClassic(setting(item)) : setting(item)));
+			items.stream().filter(item -> !((Class<?>) item.getType()).isEnum()).forEach(item -> contents.add(NOT_FOR_CLASSIC.contains(item.key()) ? notForClassic(setting(item), item.key()) : setting(item)));
 			add(section(section, contents, picked));
 		}
 		final JPanel reset = clear(new BorderLayout());
@@ -344,7 +357,11 @@ class SettingsPanel extends PluginPanel
 		@Override
 		protected void paintComponent(Graphics g)
 		{
-			BarColorChoice.paintBar(g, config.defaultBarColor(), SettingsPreview.SKILL, new Rectangle(0, (getHeight() - HEIGHT) / 2, getWidth(), HEIGHT));
+			final int filled = getWidth() * 2 / 3;
+			final int top = (getHeight() - HEIGHT) / 2;
+			BarColorChoice.paintBar(g, config.defaultBarColor(), SettingsPreview.SKILL, new Rectangle(0, top, filled, HEIGHT));
+			g.setColor(plugin.getEmptyBarColor(BarColor.EMPTY));
+			g.fillRect(filled, top, getWidth() - filled, HEIGHT);
 		}
 	}
 
@@ -502,14 +519,14 @@ class SettingsPanel extends PluginPanel
 		return row;
 	}
 
-	/** Classic doesn't use these settings, so they're greyed out then. Hiding them would move everything below. */
-	private JPanel notForClassic(JPanel setting)
+	/** Classic doesn't use these settings, and "Hide combat skills" needs "Show any skill you train", so they're greyed out then. Hiding them would move everything below. */
+	private JPanel notForClassic(JPanel setting, String key)
 	{
 		controls.add(() ->
 		{
 			for (Component part : setting.getComponents())
 			{
-				part.setEnabled(config.canvasBox() != CanvasBox.CLASSIC);
+				part.setEnabled(config.canvasBox() != CanvasBox.CLASSIC && (!key.equals(HIDE_COMBAT) || config.showTrainedSkills()));
 			}
 		});
 		return setting;
@@ -525,6 +542,7 @@ class SettingsPanel extends PluginPanel
 	{
 		return item.getType() == boolean.class ? checkBox(item.key())
 			: item.getType() == int.class ? spinner(item)
+			: item.getType() == Color.class ? emptyBarColor(item)
 			: notification(item.key());
 	}
 
@@ -535,6 +553,82 @@ class SettingsPanel extends PluginPanel
 		controls.add(() -> box.setSelected(Boolean.parseBoolean(configManager.getConfiguration(GROUP, key))));
 		box.addActionListener(e -> configManager.setConfiguration(GROUP, key, box.isSelected()));
 		return box;
+	}
+
+	private Component emptyBarColor(ConfigItemDescriptor item)
+	{
+		final JButton standard = new EmptyBarChoice("Default", false);
+		standard.setName("Default empty bar colour");
+		standard.addActionListener(e -> plugin.resetEmptyBarColor());
+		final JButton custom = new EmptyBarChoice("Custom", true);
+		custom.setName(item.key());
+		custom.addActionListener(e -> plugin.openEmptyBarColorPicker(item.name(), custom));
+
+		final JPanel both = clear(new GridLayout(1, 0, 4, 0));
+		// In line with the tick boxes
+		both.setBorder(new EmptyBorder(0, 0, 0, 2));
+		for (JButton choice : new JButton[]{standard, custom})
+		{
+			choice.getAccessibleContext().setAccessibleName(item.name() + ": " + choice.getText());
+			choice.setToolTipText(hover(item));
+			controls.add(choice::repaint);
+			both.add(choice);
+		}
+		return both;
+	}
+
+	/** Custom shows the picked colour. */
+	private class EmptyBarChoice extends JButton
+	{
+		private final boolean custom;
+
+		EmptyBarChoice(String text, boolean custom)
+		{
+			super(text);
+			this.custom = custom;
+			setBorder(null);
+			setContentAreaFilled(false);
+			setPreferredSize(CHOICE);
+			setCursor(new Cursor(Cursor.HAND_CURSOR));
+		}
+
+		@Override
+		protected void paintComponent(Graphics g)
+		{
+			final Color color = config.emptyBarColor();
+			final boolean customPicked = !BarColor.EMPTY_START.equals(color);
+			final boolean picked = custom == customPicked;
+			final boolean showColor = custom && customPicked;
+			final Graphics2D graphics = (Graphics2D) g.create();
+			graphics.setColor(picked ? ColorScheme.BRAND_ORANGE : getModel().isRollover() || isFocusOwner() ? Color.WHITE : ColorScheme.MEDIUM_GRAY_COLOR);
+			graphics.fillRect(0, 0, getWidth(), getHeight());
+			graphics.clipRect(1, 1, getWidth() - 2, getHeight() - 2);
+			if (showColor)
+			{
+				// Squares behind it, as on RuneLite's page, so a see-through colour looks like one
+				for (int x = 0; x < getWidth(); x += SQUARE)
+				{
+					for (int y = 0; y < getHeight(); y += SQUARE)
+					{
+						graphics.setColor((x + y) / SQUARE % 2 == 0 ? Color.LIGHT_GRAY : Color.WHITE);
+						graphics.fillRect(x, y, SQUARE, SQUARE);
+					}
+				}
+			}
+			graphics.setColor(showColor ? color : ColorScheme.DARKER_GRAY_COLOR);
+			graphics.fillRect(0, 0, getWidth(), getHeight());
+
+			OverlayUtil.setGraphicProperties(graphics);
+			graphics.setFont(FontManager.getRunescapeSmallFont());
+			final TextComponent name = new TextComponent();
+			name.setText(getText());
+			// The outline keeps it readable on every colour.
+			name.setOutline(showColor);
+			name.setColor(picked && !showColor ? ColorScheme.BRAND_ORANGE : Color.WHITE);
+			name.setPosition(new Point((getWidth() - graphics.getFontMetrics().stringWidth(getText())) / 2, 16));
+			name.render(graphics);
+			graphics.dispose();
+		}
 	}
 
 	/** Only turns the notification on or off. What it does is set on RuneLite's page. */

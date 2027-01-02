@@ -40,12 +40,20 @@ class LevelMarkerBar extends ProgressBarComponent
 	private static final Color TRANSPARENT = new Color(0, 0, 0, 0);
 
 	private final Color color;
+	private final Color empty;
+	private final Color behind;
 	private final double percent;
 	private final List<Integer> markers;
 
-	LevelMarkerBar(Color color, double percent, List<Integer> markers, String left, String right)
+	/**
+	 * @param empty the colour of the empty part, which can be see-through
+	 * @param behind the colour behind the bar
+	 */
+	LevelMarkerBar(Color color, Color empty, Color behind, double percent, List<Integer> markers, String left, String right)
 	{
 		this.color = color;
+		this.empty = empty;
+		this.behind = behind;
 		this.percent = percent;
 		this.markers = markers;
 		setValue(percent);
@@ -56,32 +64,33 @@ class LevelMarkerBar extends ProgressBarComponent
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
-		setBackgroundColor(BarColor.EMPTY);
+		setBackgroundColor(empty);
 		setForegroundColor(color);
-		final Dimension size = super.render(graphics);
 		if (markers.isEmpty())
 		{
-			return size;
+			return super.render(graphics);
 		}
 
-		// Paint over RuneLite's text, add the lines, then write the text again on top.
-		final Rectangle bar = getBounds();
-		paintBar(graphics, bar);
+		// The lines go under RuneLite's text, and the bar only knows where it is once it's drawn. So draw it out of sight first.
+		final Graphics2D hidden = (Graphics2D) graphics.create();
+		hidden.setClip(0, 0, 0, 0);
+		super.render(hidden);
+		hidden.dispose();
+		paintBar(graphics, getBounds());
 		setBackgroundColor(TRANSPARENT);
 		setForegroundColor(TRANSPARENT);
-		super.render(graphics);
-		return size;
+		return super.render(graphics);
 	}
 
 	private void paintBar(Graphics2D graphics, Rectangle bar)
 	{
 		final int filled = (int) (bar.width * Math.min(1, percent / 100));
-		graphics.setColor(BarColor.EMPTY);
+		graphics.setColor(empty);
 		graphics.fillRect(bar.x, bar.y, bar.width, bar.height);
 		graphics.setColor(color);
 		graphics.fillRect(bar.x, bar.y, filled, bar.height);
 		final Color passed = BarColor.line(BarColor.EMPTY, color);
-		final Color ahead = BarColor.line(color, BarColor.EMPTY);
+		final Color ahead = BarColor.lineAhead(color, BarColor.over(empty, behind));
 		int last = 0;
 		for (int marker : markers)
 		{

@@ -63,7 +63,9 @@ import net.runelite.client.ui.overlay.tooltip.TooltipManager;
 class CanvasBoxOverlay extends Overlay
 {
 	/** Darker than RuneLite's, and with an edge, or the end of the bar is lost against the box. */
-	static final Color EMPTY_BAR = new Color(36, 32, 27);
+	static final Color EMPTY_BAR = BarColor.EMPTY_START;
+	/** Below this, a line in the bar's own colour is hard to see in the empty part. */
+	private static final double MIN_LINE_CONTRAST = 1.5;
 	private static final Color BAR_EDGE = new Color(18, 16, 13);
 	private static final Color RESTING_BAR = new Color(95, 90, 84);
 	private static final Color REACHED_BAR = new Color(150, 115, 0);
@@ -256,7 +258,8 @@ class CanvasBoxOverlay extends Overlay
 		final Rectangle bar = new Rectangle(BOX_LEFT, y + 17, right - BOX_LEFT, 14);
 		final Color barColor = barColor(row);
 		drawBar(graphics, row, bar, barColor);
-		drawLevelLines(graphics, row, bar, BarColor.line(EMPTY_BAR, barColor), BarColor.line(barColor, EMPTY_BAR));
+		final Color emptyBar = BarColor.over(plugin.getEmptyBarColor(EMPTY_BAR), plugin.getBoxColor());
+		drawLevelLines(graphics, row, bar, BarColor.line(EMPTY_BAR, barColor), BarColor.lineAhead(barColor, emptyBar));
 		final Color color = row.isResting() ? QUIET : Color.WHITE;
 		final int baseline = bar.y + 13;
 		draw(graphics, String.valueOf(row.getStartLevel()), bar.x + 3, baseline, color);
@@ -293,7 +296,9 @@ class CanvasBoxOverlay extends Overlay
 			final Rectangle bar = new Rectangle(SLIM_LEFT, y + 17, boxWidth - SLIM_LEFT - 3, 4);
 			drawBar(graphics, row, bar, barColor(row));
 			// There's no text on this bar, so its lines don't have to be fainter.
-			drawLevelLines(graphics, row, bar, EMPTY_BAR, barColor(row));
+			final Color emptyBar = BarColor.over(plugin.getEmptyBarColor(EMPTY_BAR), plugin.getBoxColor());
+			final Color ahead = BarColor.contrast(barColor(row), emptyBar) < MIN_LINE_CONTRAST ? BarColor.lineAhead(barColor(row), emptyBar) : barColor(row);
+			drawLevelLines(graphics, row, bar, EMPTY_BAR, ahead);
 			drawSlimText(graphics, row, bar.x + 3, bar.x + bar.width - 3, y + 14);
 			bottoms.add(y + SLIM_HEIGHT + edge + 1);
 			y += SLIM_HEIGHT + 2 * edge + 1;
@@ -402,8 +407,8 @@ class CanvasBoxOverlay extends Overlay
 	{
 		final int filled = (int) (bar.width * row.getProgress());
 		graphics.setColor(BAR_EDGE);
-		graphics.fillRect(bar.x - 1, bar.y - 1, bar.width + 2, bar.height + 2);
-		graphics.setColor(EMPTY_BAR);
+		graphics.drawRect(bar.x - 1, bar.y - 1, bar.width + 1, bar.height + 1);
+		graphics.setColor(plugin.getEmptyBarColor(EMPTY_BAR));
 		graphics.fill(bar);
 		graphics.setColor(color);
 		graphics.fillRect(bar.x, bar.y, filled, bar.height);

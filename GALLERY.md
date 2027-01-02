@@ -26,4 +26,4 @@ After you reach a target, One box and Slim bars show it for 10 minutes. Classic 
 
 ## Bar colours
 
-![RuneLite's colour, the presets and your own, at 15%, 50% and 85%](images/gallery/states/bar-colours.png)
+![RuneLite's colour, the presets and your own, at 15%, 50% and 85%, and two with another colour for the empty part](images/gallery/states/bar-colours.png)

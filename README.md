@@ -79,6 +79,8 @@ There are two ways to change your bar colours:
 - **For all skills:** choose a colour scheme in the Settings tab. You can keep RuneLite's colours, or pick Metals, Heat up or Traffic light, which change as the bar fills.
 - **For one skill:** start training it so it shows in the side panel, then hover over its row, click the cog and choose a colour. That skill keeps its own colour, and the rest use your colour scheme.
 
+You can also pick your own colour for the empty part of the bar, or adjust its opacity. It's "Empty bar colour" in the Settings tab.
+
 If you'd like a notification when you reach your target, turn it on in the Settings tab.
 
 ## Using it with RuneLite's XP Tracker

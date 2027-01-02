@@ -36,6 +36,8 @@ import net.runelite.client.ui.SkillColor;
 final class BarColor
 {
 	static final Color EMPTY = new Color(61, 56, 49);
+	/** What "Empty bar colour" starts as. Until the player picks another one, every bar keeps its own, and they aren't all the same. */
+	static final Color EMPTY_START = new Color(36, 32, 27);
 	private static final Pattern SAVED = Pattern.compile("#[0-9A-Fa-f]{6}");
 	/** The fewest pixels between level lines. Any closer and they run together and hide the text. */
 	static final int LINE_GAP = 5;
@@ -74,6 +76,34 @@ final class BarColor
 		final Color line = mixUntil(behind, wanted, standsOut);
 		// Dark skill colours don't stand out from the empty part by themselves, so those get some white.
 		return standsOut.test(line) || luminance(wanted) < luminance(behind) ? line : mixUntil(wanted, Color.WHITE, standsOut);
+	}
+
+	/**
+	 * The empty part of a bar, in the picked opacity. A light colour is made darker, so the white text on it can be read.
+	 *
+	 * @param own this bar's own colour, for when no other is picked
+	 */
+	static Color empty(Color picked, Color own)
+	{
+		if (picked == null)
+		{
+			return own;
+		}
+		final Color color = save(picked).equals(save(EMPTY_START)) ? own : readable(picked);
+		return new Color(color.getRed(), color.getGreen(), color.getBlue(), picked.getAlpha());
+	}
+
+	/** The colour of a level line in the empty part. That can be any colour, so a line that's too dark for it becomes lighter. */
+	static Color lineAhead(Color color, Color empty)
+	{
+		final Color line = line(color, empty);
+		return contrast(line, empty) >= LINE_CONTRAST ? line : mixUntil(color, Color.WHITE, lighter -> luminance(lighter) > luminance(empty) && contrast(lighter, empty) >= LINE_CONTRAST);
+	}
+
+	/** What a see-through colour looks like with another one behind it. */
+	static Color over(Color color, Color behind)
+	{
+		return mix(behind, color, color.getAlpha() / 255d);
 	}
 
 	/** Mixes in just enough black to read the white text on it. */

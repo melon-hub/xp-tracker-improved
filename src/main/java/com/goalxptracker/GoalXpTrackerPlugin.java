@@ -73,7 +73,6 @@ import net.runelite.client.events.ClientShutdown;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.ProfileChanged;
 import net.runelite.client.events.RuneScapeProfileChanged;
-import net.runelite.client.game.SkillIconManager;
 import net.runelite.client.game.chatbox.ChatboxPanelManager;
 import net.runelite.client.game.chatbox.ChatboxTextInput;
 import net.runelite.client.plugins.Plugin;
@@ -105,6 +104,8 @@ public class GoalXpTrackerPlugin extends Plugin
 	private static final String CANVAS_CHOICE_KEY_PREFIX = "canvas_";
 	private static final String ADDED = "added";
 	private static final String REMOVED = "removed";
+	private static final Set<Skill> COMBAT_SKILLS = EnumSet.of(
+		Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.HITPOINTS, Skill.RANGED, Skill.MAGIC, Skill.PRAYER);
 	private static final String BAR_COLOR_KEY_PREFIX = "barColor_";
 	static final String MENUOP_SET_TARGET = "Set target";
 	static final String MENUOP_CHANGE_TARGET = "Change target";
@@ -131,7 +132,7 @@ public class GoalXpTrackerPlugin extends Plugin
 	private ClientThread clientThread;
 
 	@Inject
-	private SkillIconManager skillIconManager;
+	private SkillIcons skillIcons;
 
 	@Inject
 	private XpTrackerConfig xpTrackerConfig;
@@ -166,6 +167,9 @@ public class GoalXpTrackerPlugin extends Plugin
 	@Inject
 	private Notifier notifier;
 
+	@Inject
+	private WhatsNew whatsNew;
+
 	private final CanvasSkills canvasSkills = new CanvasSkills();
 	/** The box style in use, to tell when the setting changes. */
 	private volatile CanvasBox canvasBox;
@@ -180,6 +184,7 @@ public class GoalXpTrackerPlugin extends Plugin
 
 	private volatile boolean started;
 	private RuneliteColorPicker barColorPicker;
+	private boolean pickingEmptyBar;
 	private NavigationButton navButton;
 	@Setter(AccessLevel.PACKAGE)
 	@VisibleForTesting
@@ -222,8 +227,8 @@ public class GoalXpTrackerPlugin extends Plugin
 			lastTickMillis = System.currentTimeMillis();
 		}
 		useNewResetTime();
-		xpPanel = new XpPanel(this, xpTrackerConfig, client, skillIconManager);
-		settingsPanel = new SettingsPanel(this, xpTrackerConfig, configManager, client, skillIconManager);
+		xpPanel = new XpPanel(this, xpTrackerConfig, client, skillIcons);
+		settingsPanel = new SettingsPanel(this, xpTrackerConfig, configManager, client, skillIcons);
 		sidebarPanel = new SidebarPanel(xpPanel, settingsPanel);
 
 		navButton = NavigationButton.builder()
@@ -239,7 +244,7 @@ public class GoalXpTrackerPlugin extends Plugin
 		overlayManager.add(targetHoverOverlay);
 
 		canvasBox = xpTrackerConfig.canvasBox();
-		canvasBoxOverlay = new CanvasBoxOverlay(this, xpTrackerConfig, client, skillIconManager, tooltipManager);
+		canvasBoxOverlay = new CanvasBoxOverlay(this, xpTrackerConfig, client, skillIcons, tooltipManager);
 		overlayManager.add(canvasBoxOverlay);
 
 		// Initialize the tracker if already logged in
@@ -282,6 +287,7 @@ public class GoalXpTrackerPlugin extends Plugin
 			overlayManager.remove(targetHoverOverlay);
 			overlayManager.remove(canvasBoxOverlay);
 			canvasSkills.resetAll();
+			canvasSkills.forgetProfiles();
 			xpState.reset();
 			clientToolbar.removeNavigation(navButton);
 		}
@@ -293,6 +299,8 @@ public class GoalXpTrackerPlugin extends Plugin
 	 */
 	private void useNewResetTime()
 	{
+		// 1.2.1 and 1.2.2 saved this too. Look before it's saved below.
+		whatsNew.start(configManager.getConfiguration(CONFIG_GROUP, NEW_RESET_TIME_KEY) != null);
 		if (configManager.getConfiguration(CONFIG_GROUP, NEW_RESET_TIME_KEY) == null)
 		{
 			configManager.setConfiguration(CONFIG_GROUP, NEW_RESET_TIME_KEY, "true");
@@ -310,6 +318,7 @@ public class GoalXpTrackerPlugin extends Plugin
 		SwingUtilities.invokeLater(this::closeBarColorPicker);
 		SwingUtilities.invokeLater(settingsPanel::profileChanged);
 		SwingUtilities.invokeLater(xpPanel::updateBarColors);
+		clientThread.invoke(this::updateGameFrame);
 	}
 
 	@Subscribe
@@ -330,9 +339,14 @@ public class GoalXpTrackerPlugin extends Plugin
 			{
 				clientThread.invoke(this::refreshRows);
 			}
-			if (event.getKey().startsWith(BAR_COLOR_KEY_PREFIX) || event.getKey().equals("defaultBarColor"))
+			if (event.getKey().startsWith(BAR_COLOR_KEY_PREFIX) || event.getKey().equals("defaultBarColor")
+				|| event.getKey().equals("emptyBarColor"))
 			{
 				SwingUtilities.invokeLater(xpPanel::updateBarColors);
+			}
+			if (event.getKey().equals("emptyBarColor"))
+			{
+				SwingUtilities.invokeLater(this::closeOldEmptyBarPicker);
 			}
 			clientThread.invoke(this::updateCanvasBox);
 			if (event.getKey().equals("matchResourcePack"))
@@ -453,6 +467,11 @@ public class GoalXpTrackerPlugin extends Plugin
 		{
 			settingsPanel.refreshSoon();
 		}
+		if (skillIcons.update())
+		{
+			settingsPanel.refreshSoon();
+			SwingUtilities.invokeLater(xpPanel::updateIcons);
+		}
 	}
 
 	/** What to draw behind the canvas boxes, or null for RuneLite's background. */
@@ -467,7 +486,7 @@ public class GoalXpTrackerPlugin extends Plugin
 		if (canvasBox == CanvasBox.CLASSIC)
 		{
 			final boolean forTargets = xpTrackerConfig.skillTabOverlayMenuOptions();
-			canvasSkills.get(this::hasGoal).stream()
+			canvasSkills.get(this::hasGoal, this::isPicked).stream()
 				.filter(s -> !hasClassicBox(s) && (canvasSkills.isAdded(s) || forTargets && hasTargetOrReached(s)))
 				.forEach(this::addClassicBox);
 		}
@@ -481,7 +500,23 @@ public class GoalXpTrackerPlugin extends Plugin
 	/** Whether One box and Slim bars show a skill, if it's on the canvas and there's room. */
 	private boolean isPicked(Skill skill)
 	{
-		return xpTrackerConfig.showTrainedSkills() || canvasSkills.isAdded(skill) || hasTargetOrReached(skill);
+		return showsWhenTrained(skill) || isPickedByHand(skill);
+	}
+
+	private boolean isPickedByHand(Skill skill)
+	{
+		return canvasSkills.isAdded(skill) || hasTargetOrReached(skill);
+	}
+
+	private boolean showsWhenTrained(Skill skill)
+	{
+		return xpTrackerConfig.showTrainedSkills() && !(xpTrackerConfig.hideCombatSkills() && COMBAT_SKILLS.contains(skill));
+	}
+
+	/** Whether a removed skill comes back after a break. Classic doesn't use "Show any skill you train". */
+	private boolean removedComesBack()
+	{
+		return xpTrackerConfig.showTrainedSkills() && canvasBox != CanvasBox.CLASSIC;
 	}
 
 	/** Whether it's hidden because it hasn't been trained for a while. */
@@ -498,7 +533,7 @@ public class GoalXpTrackerPlugin extends Plugin
 	List<CanvasRow> getCanvasRows()
 	{
 		// Leave out skills whose XP isn't known. One can be added before that.
-		return canvasSkills.get(this::hasGoal).stream().filter(s -> isPicked(s) && !isStopped(s) && xpState.isInitialized(s)).map(this::canvasRow).collect(Collectors.toList());
+		return canvasSkills.get(this::hasGoal, this::isPicked).stream().filter(s -> isPicked(s) && !isStopped(s) && xpState.isInitialized(s)).map(this::canvasRow).collect(Collectors.toList());
 	}
 
 	/** Gives Classic boxes the same hover as the other styles. */
@@ -631,6 +666,13 @@ public class GoalXpTrackerPlugin extends Plugin
 		}
 	}
 
+	private boolean hasPassedGoal(Skill skill)
+	{
+		final int goal = xpState.isInitialized(skill) ? getSkillSnapshot(skill).getEndGoalXp() : 0;
+		// At 200M there's nothing left to count to.
+		return goal > 0 && goal < Experience.MAX_SKILL_XP && client.getSkillExperience(skill) >= goal;
+	}
+
 	/** A skill that hasn't been trained yet has no goal, so its box would have nothing to count to. */
 	private void giveGoal(Skill skill)
 	{
@@ -645,7 +687,7 @@ public class GoalXpTrackerPlugin extends Plugin
 	{
 		clientThread.invoke(() -> showTarget(skill));
 		removeClassicBox(skill);
-		overlayManager.add(new XpInfoBoxOverlay(this, xpTrackerConfig, skill, skillIconManager.getSkillImage(skill)));
+		overlayManager.add(new XpInfoBoxOverlay(this, xpTrackerConfig, skill, skillIcons));
 	}
 
 	/**
@@ -655,7 +697,14 @@ public class GoalXpTrackerPlugin extends Plugin
 	 */
 	void removeOverlay(Skill skill)
 	{
-		canvasSkills.remove(skill);
+		if (removedComesBack())
+		{
+			canvasSkills.removeForNow(skill);
+		}
+		else
+		{
+			canvasSkills.remove(skill);
+		}
 		saveCanvasChoice(skill, REMOVED);
 		classicSkills.remove(skill);
 		removeClassicBox(skill);
@@ -688,6 +737,7 @@ public class GoalXpTrackerPlugin extends Plugin
 		{
 			return;
 		}
+		canvasSkills.setProfile(profile);
 		for (Skill skill : Skill.values())
 		{
 			final String choice = configManager.getConfiguration(CONFIG_GROUP, profile, CANVAS_CHOICE_KEY_PREFIX + skill.name());
@@ -892,6 +942,10 @@ public class GoalXpTrackerPlugin extends Plugin
 			{
 				updateLaps();
 			}
+			if (canvasSkills.comesBack(skill, removedComesBack()))
+			{
+				configManager.unsetRSProfileConfiguration(CONFIG_GROUP, CANVAS_CHOICE_KEY_PREFIX + skill.name());
+			}
 			canvasSkills.gained(skill, canvasBox != CanvasBox.CLASSIC);
 			if (reached != null)
 			{
@@ -954,6 +1008,7 @@ public class GoalXpTrackerPlugin extends Plugin
 	@Subscribe
 	public void onGameTick(GameTick event)
 	{
+		whatsNew.loggedIn();
 		updateGameFrame();
 		// With "Don't track level 99 skills" on, a skill at 99 is hidden once its "reached!" message is gone.
 		if (isTargetReady())
@@ -968,6 +1023,11 @@ public class GoalXpTrackerPlugin extends Plugin
 			}
 		}
 		canvasSkills.forgetStopped(skill -> isTraining(canvasRow(skill)));
+		if (isTargetReady())
+		{
+			// One that reached its target stays while it's trained, as in the other styles.
+			overlayManager.removeIf(e -> e instanceof XpInfoBoxOverlay && !isPickedByHand(((XpInfoBoxOverlay) e).getSkill()));
+		}
 
 		if (initializeTracker > 0 && --initializeTracker == 0)
 		{
@@ -1043,14 +1103,14 @@ public class GoalXpTrackerPlugin extends Plugin
 
 			for (Skill skill : Skill.values())
 			{
-				// XP can pass a target while logged out, so update the goal and row now instead of at the next XP drop.
-				final boolean hadTarget = loadTarget(skill) != null;
+				// XP can pass a target or a level while logged out, so update the goal and row now instead of at the next XP drop.
+				final boolean passed = loadTarget(skill) != null || hasPassedGoal(skill);
 				if (isReachedForGood(skill))
 				{
 					configManager.unsetRSProfileConfiguration(CONFIG_GROUP, TARGET_KEY_PREFIX + skill.name());
 				}
 				forgetPassedTarget(skill);
-				if (hadTarget)
+				if (passed)
 				{
 					updateGoals(skill);
 					xpPanel.updateGoal(skill, getSkillSnapshot(skill));
@@ -1073,7 +1133,8 @@ public class GoalXpTrackerPlugin extends Plugin
 			loadCanvasChoices();
 			for (Skill skill : Skill.values())
 			{
-				if ((getTarget(skill) != null || canvasSkills.isWanted(skill)) && !isHiddenMaxed(skill))
+				// Hopping doesn't bring back one that was just reset.
+				if ((getTarget(skill) != null || canvasSkills.isWanted(skill)) && !isHiddenMaxed(skill) && (loggedOut || !canvasSkills.isReset(skill)))
 				{
 					giveGoal(skill);
 					canvasSkills.showAtLogin(skill, loggedOut);
@@ -1379,6 +1440,20 @@ public class GoalXpTrackerPlugin extends Plugin
 		return BarColor.of(skill, getPickedBarColor(skill), progress);
 	}
 
+	/** @param own the bar's own colour, for when the player hasn't picked one */
+	Color getEmptyBarColor(Color own)
+	{
+		return BarColor.empty(xpTrackerConfig.emptyBarColor(), own);
+	}
+
+	/** Roughly what's behind a bar on the canvas. */
+	Color getBoxColor()
+	{
+		final GameFrame frame = getGameFrame();
+		// RuneLite's is see-through, and the game behind it can be anything from a cave to snow
+		return frame == null ? BarColor.over(getOverlayColor(), Color.GRAY) : frame.getColor();
+	}
+
 	/** The colour or {@link DefaultBarColor} picked for the skill, or else the default. Null means RuneLite's own. */
 	String getPickedBarColor(Skill skill)
 	{
@@ -1420,14 +1495,47 @@ public class GoalXpTrackerPlugin extends Plugin
 
 	void openBarColorPicker(Skill skill, Component near)
 	{
-		barColorPicker = colorPickerManager.create(near, getBarColor(skill, 0), skill.getName() + " bar colour", true);
+		openColorPicker(near, getBarColor(skill, 0), skill.getName() + " bar colour", true, color -> saveBarColor(skill, BarColor.save(color)));
+	}
+
+	void openEmptyBarColorPicker(String title, Component near)
+	{
+		openColorPicker(near, xpTrackerConfig.emptyBarColor(), title, false, this::saveEmptyBarColor);
+		pickingEmptyBar = true;
+	}
+
+	void resetEmptyBarColor()
+	{
+		// The open colour picker still shows the old colour.
+		closeBarColorPicker();
+		saveEmptyBarColor(BarColor.EMPTY_START);
+	}
+
+	/** RuneLite's picker saves its colour when it's closed, so it would undo a reset on RuneLite's own page. */
+	private void closeOldEmptyBarPicker()
+	{
+		if (pickingEmptyBar && barColorPicker != null && !Objects.equals(xpTrackerConfig.emptyBarColor(), barColorPicker.getSelectedColor()))
+		{
+			closeBarColorPicker();
+		}
+	}
+
+	private void saveEmptyBarColor(Color color)
+	{
+		configManager.setConfiguration(CONFIG_GROUP, "emptyBarColor", color);
+	}
+
+	private void openColorPicker(Component near, Color now, String title, boolean alphaHidden, Consumer<Color> save)
+	{
+		pickingEmptyBar = false;
+		barColorPicker = colorPickerManager.create(near, now, title, alphaHidden);
 		final long profile = configManager.getProfile().getId();
 		barColorPicker.setOnColorChange(color ->
 		{
 			// RuneLite may have switched profile by the time Swing runs this.
 			if (configManager.getProfile().getId() == profile)
 			{
-				saveBarColor(skill, BarColor.save(color));
+				save.accept(color);
 			}
 		});
 		barColorPicker.setLocationRelativeTo(near);
@@ -1630,9 +1738,10 @@ public class GoalXpTrackerPlugin extends Plugin
 
 		for (Skill skill : Skill.values())
 		{
-			if (!xpPauseState.isPaused(skill))
+			final boolean idle = xpPauseState.isPausedByIdling(skill);
+			if (idle || !xpPauseState.isPaused(skill))
 			{
-				xpState.tick(skill, tickDelta);
+				xpState.tick(skill, tickDelta, idle);
 			}
 		}
 		if (!xpPauseState.isOverallPaused())
@@ -1669,6 +1778,10 @@ public class GoalXpTrackerPlugin extends Plugin
 
 	void pauseSkill(Skill skill, boolean pause)
 	{
+		if (!pause && xpPauseState.isPaused(skill) && !xpPauseState.isPausedByIdling(skill))
+		{
+			xpState.getSkill(skill).unpaused();
+		}
 		if (pause ? xpPauseState.pauseSkill(skill) : xpPauseState.unpauseSkill(skill))
 		{
 			xpPanel.updateSkillExperience(false, xpPauseState.isPaused(skill), skill, getSkillSnapshot(skill));

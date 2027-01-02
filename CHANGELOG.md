@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.3
+
+You can now change the colour of the empty part of your bars, or adjust its opacity. Use "Empty bar colour" in the settings.
+
+- Your skill icons now match your resource pack.
+- New setting: "Hide combat skills" keeps your combat skills from showing up when you train them.
+- With "Show any skill you train" on, a skill you removed from the canvas comes back when you train it again after a break.
+- After an update, one line in your chat box tells you what's new.
+- Various minor fixes, including your XP/hr after a break, a lamp or a minigame.
+
 ## 1.2.2
 
 Your boxes now match your resource pack. To keep the original designs, turn off "Match resource pack" in the settings.
@@ -21,7 +31,7 @@ Your canvas now tidies itself. When you haven't trained a skill for 10 minutes i
 Your XP per hour and time left are now based on what you're training right now, not your whole session. If you switch to a much faster or slower method, they'll adjust in minutes instead of hours.
 
 - Training Agility? You'll now see how many laps you have left and your laps per hour, instead of actions.
-- Going AFK doesn't hurt your XP per hour as much anymore. An hour away lowers it no more than 10 minutes would.
+- If you go AFK, your XP per hour won't drop as much as it used to.
 - You can now pause a skill from your canvas. In 'One box' or 'Slim bars', hold Shift, right-click the skill and choose Pause. It starts again when you next gain XP.
 - The numbers on your bars are now white on every colour, and the level markers are fainter, so they're easier to read.
 

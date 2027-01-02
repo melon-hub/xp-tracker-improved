@@ -92,8 +92,8 @@ class LevelMarkerPanelBar extends ProgressBar
 	private void paintLevels(Graphics g)
 	{
 		final int filled = (int) (getWidth() * (getPercentage() / 100f));
-		final Color passed = BarColor.line(getBackground(), getForeground());
-		final Color ahead = BarColor.line(getForeground(), getBackground());
+		final Color passed = BarColor.line(isDimmed() ? BarColor.EMPTY.darker() : BarColor.EMPTY, getForeground());
+		final Color ahead = BarColor.lineAhead(getForeground(), getBackground());
 		int last = 0;
 		for (int marker : markers)
 		{

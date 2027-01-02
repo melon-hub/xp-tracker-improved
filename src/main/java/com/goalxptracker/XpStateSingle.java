@@ -75,12 +75,19 @@ class XpStateSingle
 
 	/** The XP/hr since coming back from a break. It takes over once it's clear that this is training, so a teleport or a bird house run doesn't. */
 	private RecentRate sinceBreak;
+	/** Whether that one is for the first training after a reset or a start, and not for a break. */
+	private boolean isFirst;
 	private static final int TRAINING_DROPS = 10;
 	private static final int TRAINING_SECONDS = 5 * 60;
 	/** A longer wait before that is a walk to where they train, such as after a teleport. */
 	private static final long LONGEST_WALK = 60_000;
-	private long lastDropTime;
+	/** After this many drops they're training, and a walk is part of it. */
+	private static final int TRIP_DROPS = 5;
+	/** Since the last XP, also while it was paused by itself. */
+	private long wait;
 	private boolean stopped;
+	/** When the player clicked Unpause after pausing it by hand, which isn't coming back from a break. */
+	private long unpausedAt;
 
 	/** These carry on when the XP/hr starts again. */
 	private int sessionXp;
@@ -245,6 +252,17 @@ class XpStateSingle
 		}
 	}
 
+	void unpaused()
+	{
+		unpausedAt = System.currentTimeMillis();
+	}
+
+	/** When a break would have started, or 0. */
+	long getBreakSince()
+	{
+		return lastChangeMillis == 0 ? 0 : Math.max(lastChangeMillis, unpausedAt);
+	}
+
 	/** Called while the player has stopped training. */
 	void stopped()
 	{
@@ -256,13 +274,24 @@ class XpStateSingle
 		if (stopped)
 		{
 			sinceBreak = new RecentRate();
+			isFirst = false;
 			stopped = false;
 		}
-		else if (sinceBreak != null && skillTime - lastDropTime > LONGEST_WALK)
+		else if (wait > LONGEST_WALK)
 		{
-			sinceBreak = new RecentRate();
+			if ((sinceBreak == null || isFirst) && recent.getAllDrops() < TRIP_DROPS)
+			{
+				// The first few drops can also be a quest's reward or a lamp, minutes before they start training.
+				sinceBreak = new RecentRate();
+				isFirst = true;
+			}
+			else if (sinceBreak != null && sinceBreak.getAllDrops() < TRIP_DROPS)
+			{
+				// When the first ones all came minutes apart, that's how it's trained.
+				sinceBreak = isFirst ? null : new RecentRate();
+			}
 		}
-		lastDropTime = skillTime;
+		wait = 0;
 		// The average from before the break knows better what's a one-off reward
 		if (recent.add(xp, skillTime) && sinceBreak != null)
 		{
@@ -357,6 +386,11 @@ class XpStateSingle
 		{
 			endLevelExp = goalEndXp;
 		}
+	}
+
+	void addWait(long delta)
+	{
+		wait += delta;
 	}
 
 	public void tick(long delta)
